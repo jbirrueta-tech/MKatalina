@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * ADMIN PRODUCTS TABLE — MKATALINA · Fase 13 · Etapas 4A y 4B
+ * ADMIN PRODUCTS TABLE — MKATALINA · Fase 13 · Etapas 4A, 4B y 9A
  * ============================================================================
  *
  * Tabla del panel de productos (solo español). La usa la página
@@ -8,7 +8,7 @@
  * leída de la base.
  *
  * Qué permite hacer, sin salir de la lista:
- *   - BUSCAR por nombre o slug, y FILTRAR por categoría y por visibilidad.
+ *   - BUSCAR por nombre o slug, y FILTRAR por tipo, colección y visibilidad.
  *   - Cambiar el STOCK: se escribe el número y se guarda con Enter o al salir
  *     del campo (Esc deshace lo escrito).
  *   - OCULTAR / MOSTRAR un producto en la tienda.
@@ -27,6 +27,10 @@
  * Etapa 4B: botón "Nuevo producto" (→ /admin/productos/nuevo) y "Editar"
  * en cada fila (→ /admin/productos/<id>), que abren el formulario
  * ProductForm.tsx. El nombre del producto también lleva a editarlo.
+ *
+ * Etapa 9A: la columna "Categoría" pasa a "Tipo" (con la colección debajo,
+ * si tiene). Las opciones de los filtros salen de los propios productos de
+ * la lista, así incluyen cualquier tipo o colección nuevos del catálogo.
  * ============================================================================
  */
 
@@ -41,9 +45,11 @@ import {
   updateProductStock,
   type AdminProductRow,
 } from "@/actions/admin-products";
-import { PRODUCT_CATEGORIES } from "@/lib/product-schema";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+/** Valor del filtro de colección para "productos sin colección". */
+const NO_COLLECTION = "__sin__";
 
 /** Filtro de visibilidad. */
 type VisibilityFilter = "todos" | "visibles" | "ocultos";
@@ -66,7 +72,8 @@ export function AdminProductsTable({
 
   // Filtros.
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<string>("todas");
+  const [typeFilter, setTypeFilter] = useState<string>("todos");
+  const [collectionFilter, setCollectionFilter] = useState<string>("todas");
   const [visibility, setVisibility] = useState<VisibilityFilter>("todos");
 
   // Qué fila está guardando algo (para desactivar sus botones mientras tanto).
@@ -84,13 +91,33 @@ export function AdminProductsTable({
   const visibleRows = useMemo(() => {
     const q = normalize(query.trim());
     return products.filter((p) => {
-      if (category !== "todas" && p.category !== category) return false;
+      if (typeFilter !== "todos" && p.typeName !== typeFilter) return false;
+      if (collectionFilter === NO_COLLECTION && p.collectionName !== null) return false;
+      if (
+        collectionFilter !== "todas" &&
+        collectionFilter !== NO_COLLECTION &&
+        p.collectionName !== collectionFilter
+      )
+        return false;
       if (visibility === "visibles" && !p.isActive) return false;
       if (visibility === "ocultos" && p.isActive) return false;
       if (q && !normalize(`${p.nameEs} ${p.slug}`).includes(q)) return false;
       return true;
     });
-  }, [products, query, category, visibility]);
+  }, [products, query, typeFilter, collectionFilter, visibility]);
+
+  /** Tipos y colecciones que aparecen en la lista (para los filtros), A→Z. */
+  const typeNames = useMemo(
+    () => [...new Set(products.map((p) => p.typeName))].sort((a, b) => a.localeCompare(b, "es")),
+    [products],
+  );
+  const collectionNames = useMemo(
+    () =>
+      [...new Set(products.map((p) => p.collectionName).filter((c): c is string => !!c))].sort(
+        (a, b) => a.localeCompare(b, "es"),
+      ),
+    [products],
+  );
 
   /* ───────────── Acciones ───────────── */
 
@@ -177,15 +204,29 @@ export function AdminProductsTable({
           className="h-10 flex-1 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:border-ring"
         />
         <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
           className="h-10 px-2 rounded-md border border-input bg-background text-sm cursor-pointer"
-          aria-label="Filtrar por categoría"
+          aria-label="Filtrar por tipo"
         >
-          <option value="todas">Todas las categorías</option>
-          {PRODUCT_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
+          <option value="todos">Todos los tipos</option>
+          {typeNames.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={collectionFilter}
+          onChange={(e) => setCollectionFilter(e.target.value)}
+          className="h-10 px-2 rounded-md border border-input bg-background text-sm cursor-pointer"
+          aria-label="Filtrar por colección"
+        >
+          <option value="todas">Todas las colecciones</option>
+          <option value={NO_COLLECTION}>Sin colección</option>
+          {collectionNames.map((name) => (
+            <option key={name} value={name}>
+              {name}
             </option>
           ))}
         </select>
@@ -213,7 +254,7 @@ export function AdminProductsTable({
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-[0.1em] text-muted-foreground">
                 <th className="py-3 pr-4 font-medium">Producto</th>
-                <th className="py-3 pr-4 font-medium">Categoría</th>
+                <th className="py-3 pr-4 font-medium">Tipo</th>
                 <th className="py-3 pr-4 font-medium text-right">Precio</th>
                 <th className="py-3 pr-4 font-medium">Stock</th>
                 <th className="py-3 pr-4 font-medium">Tienda</th>
@@ -260,7 +301,13 @@ export function AdminProductsTable({
                       </div>
                     </td>
 
-                    <td className="py-3 pr-4 whitespace-nowrap">{row.category}</td>
+                    {/* Tipo y, debajo, la colección (si tiene) */}
+                    <td className="py-3 pr-4 whitespace-nowrap">
+                      <div>{row.typeName}</div>
+                      {row.collectionName && (
+                        <div className="text-xs text-muted-foreground">{row.collectionName}</div>
+                      )}
+                    </td>
 
                     {/* Precio (y el anterior tachado si está en oferta) */}
                     <td className="py-3 pr-4 text-right tabular-nums whitespace-nowrap">

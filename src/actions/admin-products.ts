@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  MKatalina · Acciones de servidor: PRODUCTOS (panel admin) · Fase 13 · Etapa 4A
+ *  MKatalina · Acciones de servidor: PRODUCTOS (panel admin) · Fase 13 · Etapas 4A y 9A
  * ============================================================================
  *
  *  Todo lo que el panel puede hacer con los productos. CADA acción verifica
@@ -26,6 +26,15 @@
  *  la base y DESPUÉS se borran los archivos (si se borraran antes y la base
  *  fallara, el producto quedaría apuntando a fotos que ya no existen).
  *
+ *  CLASIFICACIÓN (Etapa 9A): cada producto tiene un TIPO, una COLECCIÓN
+ *  opcional y uno o varios COLORES y MATERIALES, elegidos de las tablas que
+ *  el admin administra en /admin/catalogo. Antes de guardar,
+ *  resolveClassification() revisa que todos esos ids existan (el formulario
+ *  podría traer uno que otro admin acaba de borrar).
+ *  Mientras llega la Etapa 9B, también se llenan las columnas ANTIGUAS
+ *  category / material / color (nombre del tipo y slug del primer material
+ *  y del primer color), que la tienda pública todavía lee.
+ *
  *  Los cambios se ven al instante en la tienda porque sus páginas leen la
  *  base en cada visita (force-dynamic).
  * ============================================================================
@@ -35,6 +44,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { isCurrentUserAdmin } from "@/lib/auth";
+import { storagePathsInUse } from "@/lib/catalog-images";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   PRODUCT_IMAGES_BUCKET,
@@ -58,7 +68,10 @@ export interface AdminProductRow {
   id: string;
   slug: string;
   nameEs: string;
-  category: string;
+  /** Nombre (en español) de su tipo: "Aretes", "Collares"… */
+  typeName: string;
+  /** Nombre de su colección, o null si no tiene. */
+  collectionName: string | null;
   price: number;
   originalPrice: number | null;
   /** Stock REAL de la tabla (piezas físicas). */
@@ -80,9 +93,12 @@ export interface AdminProductDetail {
   nameEn: string;
   descriptionEs: string;
   descriptionEn: string;
-  category: string;
-  material: string;
-  color: string;
+  /** Tipo elegido ("" si un producto viejo aún no tiene). */
+  typeId: string;
+  /** Colección elegida, o null = sin colección. */
+  collectionId: string | null;
+  colorIds: string[];
+  materialIds: string[];
   price: number;
   originalPrice: number | null;
   badge: string | null;
@@ -137,16 +153,67 @@ async function removeStorageFiles(paths: string[]): Promise<void> {
   }
 }
 
+/** Columnas ANTIGUAS que todavía lee la tienda (ver la cabecera). */
+interface LegacyColumns {
+  category: string;
+  material: string;
+  color: string;
+}
+
+/**
+ * Revisa que el tipo, la colección, los colores y los materiales elegidos
+ * EXISTAN en la base, y calcula las columnas antiguas. Si algo no existe
+ * (otro admin lo borró mientras se llenaba el formulario), devuelve el error
+ * en el campo correspondiente.
+ */
+async function resolveClassification(
+  data: ProductData,
+): Promise<{ ok: true; legacy: LegacyColumns } | { ok: false; fieldErrors: FieldErrors }> {
+  const [type, collection, colors, materials] = await Promise.all([
+    prisma.productType.findUnique({ where: { id: data.typeId }, select: { nameEs: true } }),
+    data.collectionId
+      ? prisma.collection.findUnique({ where: { id: data.collectionId }, select: { id: true } })
+      : Promise.resolve(null),
+    prisma.color.findMany({ where: { id: { in: data.colorIds } }, select: { id: true, slug: true } }),
+    prisma.material.findMany({ where: { id: { in: data.materialIds } }, select: { id: true, slug: true } }),
+  ]);
+
+  const fieldErrors: FieldErrors = {};
+  if (!type) fieldErrors.typeId = "Ese tipo ya no existe. Elige otro.";
+  if (data.collectionId && !collection) {
+    fieldErrors.collectionId = "Esa colección ya no existe. Elige otra.";
+  }
+  if (colors.length !== data.colorIds.length) {
+    fieldErrors.colorIds = "Alguno de los colores ya no existe. Revisa la lista.";
+  }
+  if (materials.length !== data.materialIds.length) {
+    fieldErrors.materialIds = "Alguno de los materiales ya no existe. Revisa la lista.";
+  }
+  if (!type || Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
+
+  // "El primero" = el primero de la lista en el orden en que se marcaron.
+  const slugOf = (rows: { id: string; slug: string }[], id: string) =>
+    rows.find((r) => r.id === id)?.slug ?? "";
+  return {
+    ok: true,
+    legacy: {
+      category: type.nameEs,
+      material: slugOf(materials, data.materialIds[0]),
+      color: slugOf(colors, data.colorIds[0]),
+    },
+  };
+}
+
 /** Columnas de la tabla products a partir de los datos validados. */
-function toProductColumns(data: ProductData) {
+function toProductColumns(data: ProductData, legacy: LegacyColumns) {
   return {
     nameEs: data.nameEs,
     nameEn: data.nameEn,
     descriptionEs: data.descriptionEs,
     descriptionEn: data.descriptionEn,
-    category: data.category,
-    material: data.material,
-    color: data.color,
+    typeId: data.typeId,
+    collectionId: data.collectionId,
+    ...legacy,
     price: data.price,
     originalPrice: data.originalPrice,
     badge: data.badge,
@@ -184,6 +251,8 @@ export async function getAdminProducts(): Promise<AdminProductRow[]> {
       orderBy: { createdAt: "desc" },
       include: {
         images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
+        type: { select: { nameEs: true } },
+        collection: { select: { nameEs: true } },
       },
     }),
     // Piezas apartadas por producto (apartados ACTIVOS no vencidos).
@@ -200,7 +269,9 @@ export async function getAdminProducts(): Promise<AdminProductRow[]> {
     id: p.id,
     slug: p.slug,
     nameEs: p.nameEs,
-    category: p.category,
+    // Productos viejos sin tipo todavía: se muestra la categoría antigua.
+    typeName: p.type?.nameEs ?? p.category,
+    collectionName: p.collection?.nameEs ?? null,
     price: p.price,
     originalPrice: p.originalPrice,
     stock: p.stock,
@@ -220,7 +291,12 @@ export async function getAdminProduct(
 
   const p = await prisma.product.findUnique({
     where: { id },
-    include: { images: { orderBy: { position: "asc" } } },
+    include: {
+      images: { orderBy: { position: "asc" } },
+      // Colores y materiales en el orden de sus catálogos.
+      colors: { select: { id: true }, orderBy: [{ position: "asc" }, { nameEs: "asc" }] },
+      materials: { select: { id: true }, orderBy: [{ position: "asc" }, { nameEs: "asc" }] },
+    },
   });
   if (!p) return null;
 
@@ -231,9 +307,10 @@ export async function getAdminProduct(
     nameEn: p.nameEn,
     descriptionEs: p.descriptionEs,
     descriptionEn: p.descriptionEn,
-    category: p.category,
-    material: p.material,
-    color: p.color,
+    typeId: p.typeId ?? "",
+    collectionId: p.collectionId,
+    colorIds: p.colors.map((c) => c.id),
+    materialIds: p.materials.map((m) => m.id),
     price: p.price,
     originalPrice: p.originalPrice,
     badge: p.badge,
@@ -278,11 +355,16 @@ export async function createProduct(input: unknown): Promise<SaveProductResult> 
     };
   }
 
+  const classification = await resolveClassification(data);
+  if (!classification.ok) return { ok: false, fieldErrors: classification.fieldErrors };
+
   try {
     const created = await prisma.product.create({
       data: {
         slug: data.slug,
-        ...toProductColumns(data),
+        ...toProductColumns(data, classification.legacy),
+        colors: { connect: data.colorIds.map((id) => ({ id })) },
+        materials: { connect: data.materialIds.map((id) => ({ id })) },
         images: { create: toImageRows(data.images) },
       },
       select: { id: true, slug: true },
@@ -320,13 +402,19 @@ export async function updateProduct(
   if (!parsed.ok) return { ok: false, fieldErrors: parsed.fieldErrors };
   const data = parsed.data;
 
+  const classification = await resolveClassification(data);
+  if (!classification.ok) return { ok: false, fieldErrors: classification.fieldErrors };
+
   try {
     await prisma.$transaction([
       prisma.productImage.deleteMany({ where: { productId: id } }),
       prisma.product.update({
         where: { id },
         data: {
-          ...toProductColumns(data),
+          ...toProductColumns(data, classification.legacy),
+          // set = reemplaza la lista completa por la elegida.
+          colors: { set: data.colorIds.map((colorId) => ({ id: colorId })) },
+          materials: { set: data.materialIds.map((materialId) => ({ id: materialId })) },
           images: { create: toImageRows(data.images) },
         },
       }),
@@ -433,8 +521,9 @@ export async function deleteProduct(
 /**
  * Borra del bucket fotos que se subieron en un formulario que NO se guardó
  * (se canceló o se quitó la foto antes de guardar). Por seguridad, solo borra
- * rutas que NINGÚN producto está usando: así nunca puede desaparecer la foto
- * de un producto guardado por error.
+ * rutas que NADIE está usando: ni un producto, ni un tipo, ni una colección
+ * (Etapa 9A: el formulario de catálogos también la usa). Así nunca puede
+ * desaparecer una foto guardada por error.
  */
 export async function discardUploadedImages(
   paths: string[],
@@ -446,12 +535,7 @@ export async function discardUploadedImages(
   );
   if (candidates.length === 0) return { ok: true };
 
-  const inUse = await prisma.productImage.findMany({
-    where: { storagePath: { in: candidates } },
-    select: { storagePath: true },
-  });
-  const used = new Set(inUse.map((r) => r.storagePath));
-
+  const used = await storagePathsInUse(candidates);
   await removeStorageFiles(candidates.filter((p) => !used.has(p)));
   return { ok: true };
 }

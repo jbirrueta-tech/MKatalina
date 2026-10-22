@@ -1,5 +1,5 @@
 // ============================================================================
-//  MKatalina · Esquema de base de datos (Prisma) · Fase 13 · Etapa 1
+//  MKatalina · Esquema de base de datos (Prisma) · Fase 13 · Etapa 1 (+ 9A)
 // ============================================================================
 //
 //  QUÉ ES ESTE ARCHIVO
@@ -422,12 +422,34 @@ model Product {
   descriptionEs String @db.Text // puede traer \n para separar párrafos
   descriptionEn String @db.Text
 
-  // Claves tipadas en el código (ProductCategory / ProductMaterial /
-  // ProductColor). Se guardan como texto y se validan contra esas listas al
-  // crear o editar, así agregar una categoría nueva NO exige migrar la BD.
-  category String // "Aretes" | "Collares" | "Pulseras" | "Gargantillas"
-  material String // "plata-925" | "oro-rosa" | ...
-  color    String // "dorado" | "plateado" | ...
+  // ── Clasificación (Fase 13 · Etapa 9A) ─────────────────────────────────
+  // Tipo de producto (aretes, collares, anillos…): OBLIGATORIO en el panel.
+  // En la base queda opcional (?) solo para poder agregarlo a los productos
+  // que ya existían: el script prisma/migrate-taxonomies.ts se lo asigna a
+  // todos. onDelete: Restrict → la base NO deja borrar un tipo en uso.
+  typeId String?
+  type   ProductType? @relation(fields: [typeId], references: [id], onDelete: Restrict)
+
+  // Colección (Primavera, Verano…): opcional. Si se borra la colección, el
+  // producto queda "sin colección" (SetNull), no se borra.
+  collectionId String?
+  collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+
+  // Colores y materiales: VARIOS por producto (relaciones muchos a muchos;
+  // Prisma crea solo las tablas intermedias _ColorToProduct y
+  // _MaterialToProduct).
+  colors    Color[]
+  materials Material[]
+
+  // ── Campos ANTIGUOS (antes de la Etapa 9A) ──────────────────────────────
+  // Eran claves fijas en el código ("Aretes", "plata-925", "dorado"). Se
+  // conservan SOLO para no romper la tienda mientras llega la Etapa 9B (que
+  // ya leerá las relaciones de arriba): el panel los sigue llenando con el
+  // nombre del tipo y el slug del PRIMER material y del primer color. Se
+  // quitarán en la 9B.
+  category String // nombre en español del tipo (ej. "Aretes")
+  material String // slug del primer material
+  color    String // slug del primer color
 
   // Precios en pesos enteros (igual que en Order y Reservation).
   price         Int
@@ -462,9 +484,10 @@ model Product {
 
   images ProductImage[]
 
-  // Índices para las consultas más comunes: listar por categoría solo lo
-  // visible, y mostrar lo más nuevo primero.
-  @@index([category, isActive])
+  // Índices para las consultas más comunes: listar por tipo o colección solo
+  // lo visible, y mostrar lo más nuevo primero.
+  @@index([typeId, isActive])
+  @@index([collectionId, isActive])
   @@index([createdAt])
   @@map("products")
 }
@@ -497,4 +520,116 @@ model ProductImage {
 
   @@index([productId, position]) // traer las imágenes de un producto ya ordenadas
   @@map("product_images")
+}
+
+// ============================================================================
+//  CATÁLOGOS QUE ADMINISTRA EL PANEL (Fase 13 · Etapa 9A)
+// ----------------------------------------------------------------------------
+//  Antes, los tipos de producto, materiales y colores eran listas FIJAS en el
+//  código: agregar "Anillos" exigía programar. Ahora son tablas que el admin
+//  llena desde /admin/catalogo. Todos los nombres son bilingües (Es / En).
+//
+//  slug: identificador para las direcciones y los filtros, sin acentos ni
+//        espacios. Ej. tipo "aretes" → mkatalina.com/es/aretes;
+//        color "dorado" → ?color=dorado.
+//  position: orden en el menú, la portada y los filtros (0 primero).
+//
+//  Reglas al BORRAR (las aplica src/actions/admin-taxonomies.ts):
+//    - Tipo, color o material EN USO por algún producto → no se deja borrar.
+//    - Colección → se borra y sus productos quedan "sin colección".
+// ============================================================================
+
+/// Tipo de producto: aretes, collares, pulseras, anillos…
+model ProductType {
+  id   String @id @default(uuid())
+  slug String @unique
+
+  nameEs String
+  nameEn String
+
+  // Frase corta para la portada (ej. "Desde minimalistas hasta statement").
+  taglineEs String?
+  taglineEn String?
+
+  // Texto de la página del tipo (y descripción para Google).
+  descriptionEs String @default("") @db.Text
+  descriptionEn String @default("") @db.Text
+
+  // Foto para la portada y el menú. imageStoragePath = ruta en el bucket
+  // (null si es una imagen local del sitio), para poder borrar el archivo.
+  imageUrl         String?
+  imageStoragePath String?
+
+  position Int @default(0)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("product_types")
+}
+
+/// Colección de temporada o tema: Primavera, Verano, Navidad…
+model Collection {
+  id   String @id @default(uuid())
+  slug String @unique
+
+  nameEs String
+  nameEn String
+
+  descriptionEs String @default("") @db.Text
+  descriptionEn String @default("") @db.Text
+
+  imageUrl         String?
+  imageStoragePath String?
+
+  position Int @default(0)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("collections")
+}
+
+/// Color de un producto (para mostrarlo y para el filtro de la tienda).
+model Color {
+  id   String @id @default(uuid())
+  slug String @unique
+
+  nameEs String
+  nameEn String
+
+  // Muestra del color en formato "#RRGGBB". null = sin muestra fija (por
+  // ejemplo "Multicolor"): la tienda dibuja un círculo de varios colores.
+  hex String?
+
+  position Int @default(0)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("colors")
+}
+
+/// Material de un producto: plata 925, oro rosa, piedras naturales…
+model Material {
+  id   String @id @default(uuid())
+  slug String @unique
+
+  nameEs String
+  nameEn String
+
+  position Int @default(0)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("materials")
 }

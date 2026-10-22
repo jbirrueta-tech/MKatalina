@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  MKatalina · Reglas de un PRODUCTO (validación) · Fase 13 · Etapa 4A
+ *  MKatalina · Reglas de un PRODUCTO (validación) · Fase 13 · Etapas 4A y 9A
  * ============================================================================
  *
  *  Única fuente de verdad de qué es un producto válido. La usan:
@@ -10,9 +10,21 @@
  *  Usa zod: describimos la forma del dato y zod revisa y limpia (recorta
  *  espacios, convierte "1250" en 1250, etc.).
  *
- *  Las listas de categorías, materiales y colores coinciden con los tipos de
- *  src/types/product.ts. Las páginas /aretes, /collares… existen solo para
- *  esas 4 categorías: agregar una quinta requiere también su página.
+ *  ETAPA 9A — CLASIFICACIÓN DESDE EL PANEL:
+ *    Antes la categoría, el material y el color eran listas FIJAS en este
+ *    archivo. Ahora el admin las administra en /admin/catalogo (tablas
+ *    product_types, collections, colors y materials), así que aquí solo se
+ *    revisa la FORMA de lo elegido:
+ *      typeId       → un tipo (obligatorio)
+ *      collectionId → una colección o null ("Sin colección")
+ *      colorIds     → uno o varios colores
+ *      materialIds  → uno o varios materiales
+ *    Que esos ids EXISTAN de verdad lo revisa el servidor al guardar
+ *    (src/actions/admin-products.ts), porque el navegador no ve la base.
+ *
+ *  Las listas PRODUCT_CATEGORIES / PRODUCT_MATERIALS / PRODUCT_COLORS se
+ *  quedan SOLO porque la tienda pública todavía las usa (filtros y páginas
+ *  de categoría). La Etapa 9B las reemplaza por los datos de la base.
  *
  *  Sin secretos: se puede importar desde el navegador.
  * ============================================================================
@@ -112,6 +124,17 @@ const optionalMeasure = (label: string) =>
     .optional()
     .transform((v) => v ?? null);
 
+/**
+ * Lista de ids elegidos con casillas (colores, materiales): sin repetidos,
+ * al menos uno y con un máximo.
+ */
+const idList = (emptyMessage: string, max: number, maxMessage: string) =>
+  z
+    .array(z.string().trim().min(1))
+    .transform((ids) => [...new Set(ids)])
+    .refine((ids) => ids.length > 0, { message: emptyMessage })
+    .refine((ids) => ids.length <= max, { message: maxMessage });
+
 /** Lista de cuidados: una línea por cuidado; se descartan las vacías. */
 const careList = (label: string) =>
   z
@@ -169,9 +192,17 @@ export const productInputSchema = z
     descriptionEs: requiredText(10, 5000, "Descripción en español"),
     descriptionEn: requiredText(10, 5000, "Descripción en inglés"),
 
-    category: z.enum(PRODUCT_CATEGORIES, { message: "Elige una categoría" }),
-    material: z.enum(PRODUCT_MATERIALS, { message: "Elige un material" }),
-    color: z.enum(PRODUCT_COLORS, { message: "Elige un color" }),
+    // Clasificación (Etapa 9A): ids de las tablas que administra el panel.
+    typeId: z.string().trim().min(1, "Elige un tipo de producto"),
+    // "" (opción "Sin colección") o nada → null.
+    collectionId: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+    colorIds: idList("Elige al menos un color", 10, "Máximo 10 colores"),
+    materialIds: idList("Elige al menos un material", 10, "Máximo 10 materiales"),
 
     price: z.coerce
       .number({ message: "Precio: escribe un número" })

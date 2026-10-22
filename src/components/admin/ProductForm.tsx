@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * PRODUCT FORM — MKATALINA · Fase 13 · Etapa 4B
+ * PRODUCT FORM — MKATALINA · Fase 13 · Etapas 4B y 9A
  * ============================================================================
  *
  * Formulario para CREAR y EDITAR productos (solo español, panel interno).
@@ -9,9 +9,20 @@
  *   - /admin/productos/[id]  → mode="edit" con los datos del producto
  *                              (leídos con getAdminProduct).
  *
- * Secciones: información básica, descripción, precio y stock, fotos
- * (ProductImagesField.tsx), medidas y cuidados. Nombre, descripción, notas de
- * medidas y cuidados se escriben en español E inglés (la tienda es bilingüe).
+ * Secciones: información básica, clasificación, descripción, precio y stock,
+ * fotos (ProductImagesField.tsx), medidas y cuidados. Nombre, descripción,
+ * notas de medidas y cuidados se escriben en español E inglés (la tienda es
+ * bilingüe).
+ *
+ * CLASIFICACIÓN (Etapa 9A): ya no son listas fijas. Las opciones llegan en la
+ * prop `options` (las leen las páginas con getProductTaxonomyOptions, de las
+ * tablas que se administran en /admin/catalogo):
+ *   - Tipo ........ un selector (obligatorio).
+ *   - Colección ... un selector con "Sin colección" al inicio (opcional).
+ *   - Colores ..... botones que se marcan/desmarcan, con su muestra de color
+ *                   (uno o varios).
+ *   - Materiales .. igual que colores, sin muestra (uno o varios).
+ *   Si una lista está vacía, se avisa con un enlace al catálogo para crearla.
  *
  * VALIDACIÓN, dos veces con las MISMAS reglas (src/lib/product-schema.ts):
  *   1. Aquí, al pulsar "Guardar": marca los errores al instante, sin ir al
@@ -51,35 +62,19 @@ import {
 import {
   MAX_PRODUCT_IMAGES,
   PRODUCT_BADGES,
-  PRODUCT_CATEGORIES,
-  PRODUCT_COLORS,
-  PRODUCT_MATERIALS,
   slugify,
   validateProductInput,
   type FieldErrors,
 } from "@/lib/product-schema";
+import {
+  swatchBackground,
+  type ProductTaxonomyOptions,
+  type TaxonomyOption,
+} from "@/lib/taxonomy-schema";
 import { cn } from "@/lib/utils";
 import { ProductImagesField, type FormImage } from "./ProductImagesField";
 
 /* ─────────────────────────── Etiquetas en español ─────────────────────────── */
-
-/** Nombre legible de cada material (en la base se guarda el código). */
-const MATERIAL_LABELS: Record<(typeof PRODUCT_MATERIALS)[number], string> = {
-  "plata-925": "Plata .925",
-  "oro-rosa": "Oro rosa",
-  "acero-quirurgico": "Acero quirúrgico",
-  "piedras-naturales": "Piedras naturales",
-  terciopelo: "Terciopelo",
-  cuero: "Cuero",
-};
-
-const COLOR_LABELS: Record<(typeof PRODUCT_COLORS)[number], string> = {
-  dorado: "Dorado",
-  plateado: "Plateado",
-  rosa: "Rosa",
-  negro: "Negro",
-  multicolor: "Multicolor",
-};
 
 const BADGE_LABELS: Record<(typeof PRODUCT_BADGES)[number], string> = {
   nuevo: "Nuevo",
@@ -100,9 +95,10 @@ interface FormValues {
   nameEn: string;
   descriptionEs: string;
   descriptionEn: string;
-  category: string;
-  material: string;
-  color: string;
+  typeId: string; // "" = sin elegir
+  collectionId: string; // "" = sin colección
+  colorIds: string[];
+  materialIds: string[];
   price: string;
   originalPrice: string;
   badge: string; // "" = sin etiqueta
@@ -130,9 +126,10 @@ function initialValues(product?: AdminProductDetail): FormValues {
       nameEn: "",
       descriptionEs: "",
       descriptionEn: "",
-      category: "",
-      material: "",
-      color: "",
+      typeId: "",
+      collectionId: "",
+      colorIds: [],
+      materialIds: [],
       price: "",
       originalPrice: "",
       badge: "",
@@ -154,9 +151,10 @@ function initialValues(product?: AdminProductDetail): FormValues {
     nameEn: product.nameEn,
     descriptionEs: product.descriptionEs,
     descriptionEn: product.descriptionEn,
-    category: product.category,
-    material: product.material,
-    color: product.color,
+    typeId: product.typeId,
+    collectionId: product.collectionId ?? "",
+    colorIds: product.colorIds,
+    materialIds: product.materialIds,
     price: String(product.price),
     originalPrice: numText(product.originalPrice),
     badge: product.badge ?? "",
@@ -173,11 +171,23 @@ function initialValues(product?: AdminProductDetail): FormValues {
   };
 }
 
+/**
+ * Ordena los ids elegidos como en el catálogo (así "el primero" es siempre el
+ * mismo, sin importar en qué orden se marcaron).
+ */
+function inCatalogOrder(ids: string[], options: TaxonomyOption[]): string[] {
+  const index = new Map(options.map((o, i) => [o.id, i]));
+  return [...ids].sort((a, b) => (index.get(a) ?? 999) - (index.get(b) ?? 999));
+}
+
 /** Convierte lo escrito en el formato que esperan las reglas y el servidor. */
-function toPayload(values: FormValues, images: FormImage[]) {
-  const { careEs, careEn, badge, ...rest } = values;
+function toPayload(values: FormValues, images: FormImage[], options: ProductTaxonomyOptions) {
+  const { careEs, careEn, badge, collectionId, colorIds, materialIds, ...rest } = values;
   return {
     ...rest,
+    collectionId: collectionId === "" ? null : collectionId,
+    colorIds: inCatalogOrder(colorIds, options.colors),
+    materialIds: inCatalogOrder(materialIds, options.materials),
     badge: badge === "" ? null : badge,
     careInstructionsEs: careEs.split("\n"),
     careInstructionsEn: careEn.split("\n"),
@@ -190,9 +200,12 @@ function toPayload(values: FormValues, images: FormImage[]) {
 export function ProductForm({
   mode,
   product,
+  options,
 }: {
   mode: "create" | "edit";
   product?: AdminProductDetail;
+  /** Tipos, colecciones, colores y materiales del catálogo (Etapa 9A). */
+  options: ProductTaxonomyOptions;
 }) {
   const router = useRouter();
   const isEdit = mode === "edit" && !!product;
@@ -259,7 +272,7 @@ export function ProductForm({
     e.preventDefault();
     setFormError(null);
 
-    const payload = toPayload(values, images);
+    const payload = toPayload(values, images, options);
 
     // 1) Validación inmediata en el navegador.
     const check = validateProductInput(payload);
@@ -402,50 +415,65 @@ export function ProductForm({
           />
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Categoría" error={errors.category}>
+      </Section>
+
+      {/* ── Clasificación (Etapa 9A) ── */}
+      <Section title="Clasificación">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Tipo de producto"
+            error={errors.typeId}
+            hint={options.types.length === 0 ? undefined : "La página de la tienda donde aparece."}
+          >
             <select
-              value={values.category}
-              onChange={(e) => set("category", e.target.value)}
-              className={inputClass(errors.category)}
+              value={values.typeId}
+              onChange={(e) => set("typeId", e.target.value)}
+              className={inputClass(errors.typeId)}
             >
               <option value="">Elige…</option>
-              {PRODUCT_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              {options.types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nameEs}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Material" error={errors.material}>
+          <Field label="Colección" error={errors.collectionId} hint="Opcional.">
             <select
-              value={values.material}
-              onChange={(e) => set("material", e.target.value)}
-              className={inputClass(errors.material)}
+              value={values.collectionId}
+              onChange={(e) => set("collectionId", e.target.value)}
+              className={inputClass(errors.collectionId)}
             >
-              <option value="">Elige…</option>
-              {PRODUCT_MATERIALS.map((m) => (
-                <option key={m} value={m}>
-                  {MATERIAL_LABELS[m]}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Color" error={errors.color}>
-            <select
-              value={values.color}
-              onChange={(e) => set("color", e.target.value)}
-              className={inputClass(errors.color)}
-            >
-              <option value="">Elige…</option>
-              {PRODUCT_COLORS.map((c) => (
-                <option key={c} value={c}>
-                  {COLOR_LABELS[c]}
+              <option value="">Sin colección</option>
+              {options.collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nameEs}
                 </option>
               ))}
             </select>
           </Field>
         </div>
+        {options.types.length === 0 && <EmptyCatalogNotice kind="tipos" label="tipos de producto" />}
+
+        <ChoiceGroup
+          label="Colores"
+          hint="Marca uno o varios."
+          error={errors.colorIds}
+          options={options.colors}
+          selected={values.colorIds}
+          onChange={(ids) => set("colorIds", ids)}
+          withSwatch
+          emptyNotice={<EmptyCatalogNotice kind="colores" label="colores" />}
+        />
+        <ChoiceGroup
+          label="Materiales"
+          hint="Marca uno o varios."
+          error={errors.materialIds}
+          options={options.materials}
+          selected={values.materialIds}
+          onChange={(ids) => set("materialIds", ids)}
+          emptyNotice={<EmptyCatalogNotice kind="materiales" label="materiales" />}
+        />
       </Section>
 
       {/* ── Descripción ── */}
@@ -630,6 +658,94 @@ export function ProductForm({
 }
 
 /* ─────────────────────────────── Piezas visuales ─────────────────────────────── */
+
+/**
+ * Grupo de botones que se marcan y desmarcan (colores, materiales). Cada
+ * botón usa aria-pressed para que los lectores de pantalla digan si está
+ * marcado. Con `withSwatch`, cada opción muestra un círculo con su color.
+ */
+function ChoiceGroup({
+  label,
+  hint,
+  error,
+  options,
+  selected,
+  onChange,
+  withSwatch = false,
+  emptyNotice,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  options: TaxonomyOption[];
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  withSwatch?: boolean;
+  emptyNotice: React.ReactNode;
+}) {
+  const toggle = (id: string) =>
+    onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
+
+  return (
+    <div className="space-y-2" data-field-error={error ? true : undefined}>
+      <p className="text-sm font-medium" id={`group-${label}`}>
+        {label}
+      </p>
+      {options.length === 0 ? (
+        emptyNotice
+      ) : (
+        <div role="group" aria-labelledby={`group-${label}`} className="flex flex-wrap gap-2">
+          {options.map((option) => {
+            const isOn = selected.includes(option.id);
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={isOn}
+                onClick={() => toggle(option.id)}
+                className={cn(
+                  "inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors",
+                  isOn
+                    ? "border-accent bg-accent-subtle text-foreground"
+                    : "border-input hover:border-border-strong",
+                  error && !isOn && "border-destructive/60",
+                )}
+              >
+                {withSwatch && (
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 rounded-full ring-1 ring-foreground/15"
+                    style={{ background: swatchBackground(option.hex) }}
+                  />
+                )}
+                {option.nameEs}
+                {isOn && <span aria-hidden="true" className="text-accent">✓</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {error ? (
+        <p className="text-xs text-destructive">{error}</p>
+      ) : hint && options.length > 0 ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Aviso cuando un catálogo está vacío, con enlace para llenarlo. */
+function EmptyCatalogNotice({ kind, label }: { kind: string; label: string }) {
+  return (
+    <p className="rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
+      Aún no hay {label}.{" "}
+      <Link href={`/admin/catalogo/${kind}`} target="_blank" className="text-accent hover:underline">
+        Créalos en Catálogo ↗
+      </Link>{" "}
+      y recarga esta página.
+    </p>
+  );
+}
 
 /** Clases de un campo; borde rojo si tiene error. */
 function inputClass(error?: string) {

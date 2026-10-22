@@ -3,7 +3,7 @@
  * ADMIN NAV — MKATALINA · Fase 13 · Navegación del panel de administración
  * ============================================================================
  *
- * Pestañas del panel (Pedidos / Apartados / Productos) con resaltado de la
+ * Pestañas del panel (Pedidos / Apartados / Productos / Catálogo) con resaltado de la
  * activa. Es un componente cliente porque usa usePathname para saber en qué
  * sección estamos. Lo muestra src/app/[locale]/admin/layout.tsx.
  *
@@ -17,6 +17,8 @@
  *     /admin/productos/nuevo sigue marcando "Productos" (Etapa 4B).
  *
  * Etapa 4A: se añadió la pestaña "Productos".
+ * Etapa 9A: se añadió "Catálogo" (tipos, colecciones, colores y materiales;
+ * /admin/catalogo/…). Sus sub-pestañas viven en CatalogNav.tsx.
  * ============================================================================
  */
 
@@ -27,8 +29,8 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 const COPY = {
-  es: { orders: "Pedidos", reservations: "Apartados", products: "Productos" },
-  en: { orders: "Orders", reservations: "Reservations", products: "Products" },
+  es: { orders: "Pedidos", reservations: "Apartados", products: "Productos", catalog: "Catálogo" },
+  en: { orders: "Orders", reservations: "Reservations", products: "Products", catalog: "Catalog" },
 } as const;
 
 export function AdminNav() {
@@ -40,6 +42,7 @@ export function AdminNav() {
     { href: "/admin", label: t.orders, exact: true },
     { href: "/admin/apartados", label: t.reservations, exact: false },
     { href: "/admin/productos", label: t.products, exact: false },
+    { href: "/admin/catalogo", label: t.catalog, exact: false },
   ];
 
   return (

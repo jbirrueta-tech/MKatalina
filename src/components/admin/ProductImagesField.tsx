@@ -1,7 +1,17 @@
 /**
  * ============================================================================
- * PRODUCT IMAGES FIELD — MKATALINA · Fase 13 · Etapa 4B
+ * PRODUCT IMAGES FIELD — MKATALINA · Fase 13 · Etapa 4B (+ ajuste 8.1)
  * ============================================================================
+ *
+ * AJUSTE 8.1 — FOTOS VERTICALES 4:5:
+ *   La tienda muestra las fotos en recuadros verticales 4:5 (ProductCard en
+ *   el catálogo y ProductGallery en la página del producto), recortando lo
+ *   que sobra (object-cover). Antes este panel decía "las fotos cuadradas se
+ *   ven mejor" y mostraba las vistas previas cuadradas, así que no se veía el
+ *   recorte real. Ahora:
+ *     - el texto de ayuda recomienda 4:5 vertical, 1600 × 2000 px;
+ *     - las vistas previas son 4:5, igual que en la tienda: lo que se ve aquí
+ *       es lo que verá el cliente en el catálogo.
  *
  * La sección "Fotos" del formulario de producto (ProductForm.tsx). Solo
  * español: es parte del panel interno.
@@ -169,7 +179,16 @@ export function ProductImagesField({
       <p className="text-sm text-muted-foreground">
         La <strong>primera</strong> foto es la principal (la que se ve en el
         catálogo). JPG, PNG o WebP, hasta 5 MB cada una, máximo{" "}
-        {MAX_PRODUCT_IMAGES} fotos. Las fotos cuadradas se ven mejor.
+        {MAX_PRODUCT_IMAGES} fotos.
+      </p>
+      {/* Recomendación de medidas (ajuste 8.1): la tienda muestra las fotos
+          en recuadros verticales 4:5; con otra proporción se recortan. */}
+      <p className="text-sm text-muted-foreground">
+        Medida recomendada: <strong>vertical 4:5, 1600 × 2000 px</strong>{" "}
+        (mínimo 1080 × 1350). Con otra proporción la foto se recorta para
+        llenar el recuadro; deja un poco de espacio alrededor de la pieza. Las
+        vistas previas de abajo muestran el recorte tal como se verá en la
+        tienda.
       </p>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -181,7 +200,7 @@ export function ProductImagesField({
               index === 0 ? "border-accent" : "border-border",
             )}
           >
-            <div className="relative aspect-square rounded overflow-hidden bg-muted">
+            <div className="relative aspect-[4/5] rounded overflow-hidden bg-muted">
               {/* <img> simple: vista previa en el panel, no hace falta optimizarla. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img.url} alt="" className="h-full w-full object-cover" />
@@ -240,7 +259,7 @@ export function ProductImagesField({
         {Array.from({ length: uploadingCount }).map((_, i) => (
           <div
             key={`uploading-${i}`}
-            className="aspect-square rounded-md border border-dashed border-border flex items-center justify-center text-xs text-muted-foreground animate-pulse"
+            className="aspect-[4/5] rounded-md border border-dashed border-border flex items-center justify-center text-xs text-muted-foreground animate-pulse"
           >
             Subiendo…
           </div>
@@ -248,7 +267,7 @@ export function ProductImagesField({
 
         {/* Botón para agregar (un <label> que abre el selector de archivos) */}
         {slotsLeft > 0 && (
-          <label className="aspect-square rounded-md border border-dashed border-border flex flex-col items-center justify-center gap-1 text-sm text-muted-foreground cursor-pointer hover:border-accent hover:text-accent transition-colors">
+          <label className="aspect-[4/5] rounded-md border border-dashed border-border flex flex-col items-center justify-center gap-1 text-sm text-muted-foreground cursor-pointer hover:border-accent hover:text-accent transition-colors">
             <span className="text-2xl leading-none">+</span>
             <span>Agregar fotos</span>
             <input

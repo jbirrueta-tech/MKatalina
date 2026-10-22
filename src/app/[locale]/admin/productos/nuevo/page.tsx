@@ -1,10 +1,14 @@
 /**
  * ============================================================================
- * PAGE: /[locale]/admin/productos/nuevo — MKATALINA · Fase 13 · Etapa 4B
+ * PAGE: /[locale]/admin/productos/nuevo — MKATALINA · Fase 13 · Etapas 4B y 9A
  * ============================================================================
  *
- * Página para CREAR un producto. Solo muestra el formulario vacío
- * (ProductForm en modo "create"); todo el trabajo lo hace el formulario.
+ * Página para CREAR un producto. Muestra el formulario vacío (ProductForm en
+ * modo "create"); todo el trabajo lo hace el formulario.
+ *
+ * Etapa 9A: antes de mostrarlo lee las opciones de tipo, colección, colores
+ * y materiales (getProductTaxonomyOptions). force-dynamic: siempre las más
+ * recientes (un tipo recién creado en Catálogo aparece al recargar).
  *
  * Seguridad: el layout de /admin exige ser administrador, y createProduct
  * (src/actions/admin-products.ts) lo vuelve a comprobar al guardar.
@@ -14,8 +18,12 @@
  * ============================================================================
  */
 
+import { getProductTaxonomyOptions } from "@/actions/admin-taxonomies";
 import { ProductForm } from "@/components/admin/ProductForm";
 
-export default function NewProductPage() {
-  return <ProductForm mode="create" />;
+export const dynamic = "force-dynamic";
+
+export default async function NewProductPage() {
+  const options = await getProductTaxonomyOptions();
+  return <ProductForm mode="create" options={options} />;
 }
