@@ -121,7 +121,7 @@ export function SearchOverlay({ open, onClose }: SearchOverlayProps) {
     if (tokens.length === 0) return [];
     return products.filter((product) => {
       const haystack = normalize(
-        `${product.name.es} ${product.name.en} ${product.category} ${product.material} ${product.color}`,
+        `${product.name.es} ${product.name.en} ${product.category} ${product.material} ${product.color} ${product.sku ?? ""}`,
       );
       return tokens.every((token) => haystack.includes(token));
     });
