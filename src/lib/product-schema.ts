@@ -73,6 +73,9 @@ export const PRODUCT_BADGES = ["nuevo", "oferta", "limitado"] as const;
 /** Máximo de fotos por producto. */
 export const MAX_PRODUCT_IMAGES = 8;
 
+/** Formato de un SKU: exactamente 8 letras o números, en mayúsculas. */
+export const SKU_REGEX = /^[A-Z0-9]{8}$/;
+
 /** Formato de un slug: minúsculas, números y guiones (ej. "aretes-camelia"). */
 export const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -189,6 +192,19 @@ export const productInputSchema = z
 
     nameEs: requiredText(2, 120, "Nombre en español"),
     nameEn: requiredText(2, 120, "Nombre en inglés"),
+
+    // SKU opcional: se limpia (sin espacios, en mayúsculas); vacío → null.
+    // Si viene, debe tener EXACTAMENTE 8 caracteres alfanuméricos.
+    sku: z
+      .string()
+      .transform((v) => v.replace(/\s+/g, "").toUpperCase())
+      .refine((v) => v === "" || SKU_REGEX.test(v), {
+        message: "SKU: exactamente 8 caracteres, solo letras y números (ej. AR250103)",
+      })
+      .transform((v) => (v === "" ? null : v))
+      .nullable()
+      .optional()
+      .transform((v) => v ?? null),
     descriptionEs: requiredText(10, 5000, "Descripción en español"),
     descriptionEn: requiredText(10, 5000, "Descripción en inglés"),
 

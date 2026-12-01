@@ -229,6 +229,16 @@ export function ProductCard({
             </span>
           )}
         </div>
+
+        {/*
+         * SKU debajo del precio, con la MISMA tipografía que el tipo de
+         * producto (eyebrow de arriba). Solo si el producto tiene SKU.
+         */}
+        {product.sku && (
+          <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+            {t("sku", { sku: product.sku })}
+          </p>
+        )}
       </div>
     </Link>
   );

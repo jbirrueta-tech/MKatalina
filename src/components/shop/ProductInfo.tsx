@@ -130,6 +130,13 @@ export function ProductInfo({ product }: ProductInfoProps) {
         )}
       </div>
 
+      {/* SKU debajo del precio, con la misma tipografía que el tipo de producto */}
+      {product.sku && (
+        <p className="-mt-3 text-xs uppercase tracking-[0.3em] text-accent">
+          {t("sku", { sku: product.sku })}
+        </p>
+      )}
+
       {/* Descripción corta — ya resuelto al locale */}
       <p className="text-base text-muted-foreground leading-relaxed">
         {shortDescription}
