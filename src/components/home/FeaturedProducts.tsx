@@ -3,7 +3,18 @@
  * FEATURED PRODUCTS — KATALINA (Fase 12 Turno 3B.3: bilingüe + fix de tipos)
  * ============================================================================
  *
- * ─── FIX CRÍTICO DE TIPOS ─────────────────────────────────────────────
+ * DE DÓNDE SALEN LOS PRODUCTOS (cambio importante)
+ * -------------------------------------------------
+ * Antes eran cuatro productos escritos a mano en este archivo —nombres,
+ * precios y fotos de muestra— que se mostraban en la portada aunque el
+ * catálogo real estuviera vacío u oculto. Se eliminaron.
+ *
+ * Ahora llegan como prop desde la portada, que los lee de la base con
+ * getFeaturedProducts: los que el panel marcó con el botón "Destacar" en
+ * /admin/productos, en el orden que fijan sus flechas. Si no hay ninguno
+ * marcado, los productos visibles más recientes.
+ *
+ * ─── FIX CRÍTICO DE TIPOS (histórico) ─────────────────────────────────
  *
  * La versión anterior tenía un BUG GRAVE: el array featuredProducts usaba
  * la estructura vieja de Product:
@@ -60,80 +71,18 @@ import { cn } from "@/lib/utils";
 import type { Product } from "@/types/product";
 
 /**
- * featuredProducts — DATA hardcoded de los 4 productos a destacar.
- *
- * ESTRUCTURA CORRECTA (bilingüe):
- *   - name: LocalizedString {es, en} — ProductCard lo resuelve al locale
- *   - category: ProductCategory union literal ("Aretes" | "Collares" | etc.)
- *   - resto de campos: sin cambios (slug, price, images, href, badge)
- *
- * Cuando integremos backend + CMS:
- *   - Estos vendrán de una llamada al API tipo `getFeaturedProducts(locale)`
- *   - El admin podrá curar manualmente cuáles aparecen
- *   - O usar lógica automática (más vendidos, más nuevos, etc.)
+ * products — los destacados, ya leídos de la base por la portada
+ * (getFeaturedProducts en src/lib/products-db.ts): los que el panel marcó
+ * con el botón Destacar, en su orden, o los más recientes si no hay
+ * ninguno marcado. Este componente es de cliente y no puede consultar la
+ * base, así que los recibe resueltos.
  */
-const featuredProducts: Product[] = [
-  {
-    id: "f1",
-    slug: "aretes-camelia",
-    name: { es: "Aretes Camelia", en: "Camelia Earrings" },
-    category: "Aretes",
-    price: 890,
-    images: [{ src: "/placeholder-1.jpg", alt: "Aretes Camelia en plata" }],
-    href: "/productos/aretes-camelia",
-    material: "plata-925",
-    color: "plateado",
-    inStock: true,
-    createdAt: "2026-01-01T00:00:00.000Z",
-    badge: "nuevo",
-  },
-  {
-    id: "f2",
-    slug: "collar-luna-llena",
-    name: { es: "Collar Luna Llena", en: "Luna Llena Necklace" },
-    category: "Collares",
-    price: 1240,
-    images: [{ src: "/placeholder-2.jpg", alt: "Collar Luna Llena con dije" }],
-    href: "/productos/collar-luna-llena",
-    material: "oro-rosa",
-    color: "rosa",
-    inStock: true,
-    createdAt: "2026-01-02T00:00:00.000Z",
-  },
-  {
-    id: "f3",
-    slug: "pulsera-dalia",
-    name: { es: "Pulsera Dalia", en: "Dalia Bracelet" },
-    category: "Pulseras",
-    price: 650,
-    originalPrice: 890,
-    images: [{ src: "/placeholder-3.jpg", alt: "Pulsera Dalia tejida" }],
-    href: "/productos/pulsera-dalia",
-    material: "plata-925",
-    color: "plateado",
-    inStock: true,
-    createdAt: "2026-01-03T00:00:00.000Z",
-  },
-  {
-    id: "f4",
-    slug: "gargantilla-ofelia",
-    name: { es: "Gargantilla Ofelia", en: "Ofelia Choker" },
-    category: "Chokers",
-    price: 1450,
-    images: [
-      { src: "/placeholder-4.jpg", alt: "Gargantilla Ofelia con piedras" },
-    ],
-    href: "/productos/gargantilla-ofelia",
-    material: "piedras-naturales",
-    color: "multicolor",
-    inStock: true,
-    createdAt: "2026-01-04T00:00:00.000Z",
-    badge: "limitado",
-  },
-];
-
-export function FeaturedProducts() {
+export function FeaturedProducts({ products }: { products: Product[] }) {
   const t = useTranslations("homepage.featuredProducts");
+
+  // Catálogo vacío u oculto: no se dibuja la sección (antes aquí salían
+  // cuatro productos de muestra que no existían).
+  if (products.length === 0) return null;
 
   return (
     <section className="py-24 bg-muted/30">
@@ -157,7 +106,7 @@ export function FeaturedProducts() {
          * ProductCard resuelve internamente con useLocale.
          */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-12 mb-12">
-          {featuredProducts.map((product, index) => (
+          {products.map((product, index) => (
             <ProductCard
               key={product.id}
               product={product}

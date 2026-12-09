@@ -82,6 +82,11 @@ export interface AdminProductRow {
   reserved: number;
   isActive: boolean;
   badge: string | null;
+  /**
+   * Lugar en "Lo más nuevo" de la portada: null = no destacado; 0, 1, 2… =
+   * destacado y en ese orden.
+   */
+  featuredPosition: number | null;
   /** URL de la foto principal, o null si no tiene. */
   mainImage: string | null;
   updatedAt: string;
@@ -303,6 +308,7 @@ export async function getAdminProducts(): Promise<AdminProductRow[]> {
     reserved: blocked.get(p.slug) ?? 0,
     isActive: p.isActive,
     badge: p.badge,
+    featuredPosition: p.featuredPosition,
     mainImage: p.images[0]?.url ?? null,
     updatedAt: p.updatedAt.toISOString(),
   }));
@@ -498,6 +504,90 @@ export async function setProductActive(
   } catch (error) {
     console.error("setProductActive:", error);
     return { ok: false, error: "No se pudo cambiar la visibilidad." };
+  }
+}
+
+/* ──────────────────── Destacados de la portada ────────────────────
+ * "Lo más nuevo" de la portada muestra los productos DESTACADOS, en el orden
+ * que fije el panel (columna featuredPosition; ver schema.prisma).
+ *
+ * Las posiciones se renumeran 0,1,2… en cada cambio, para que nunca queden
+ * repetidas ni con huecos: así el orden de la portada es siempre el que se
+ * ve en el panel.
+ */
+
+/** Los destacados actuales, en orden. Uso interno de las dos acciones. */
+async function destacadosEnOrden() {
+  return prisma.product.findMany({
+    where: { featuredPosition: { not: null } },
+    orderBy: { featuredPosition: "asc" },
+    select: { id: true },
+  });
+}
+
+/** Deja las posiciones como 0,1,2… en el orden de la lista recibida. */
+async function renumerarDestacados(ids: string[]) {
+  await prisma.$transaction(
+    ids.map((id, position) =>
+      prisma.product.update({ where: { id }, data: { featuredPosition: position } }),
+    ),
+  );
+}
+
+/**
+ * Destaca un producto en la portada (se agrega AL FINAL de la fila) o lo
+ * quita. Quitar no cambia nada más del producto: sigue en la tienda igual.
+ */
+export async function setProductFeatured(
+  id: string,
+  featured: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!(await isCurrentUserAdmin())) return { ok: false, error: NOT_ADMIN };
+
+  try {
+    const actuales = await destacadosEnOrden();
+    if (featured) {
+      // Al final, salvo que ya estuviera destacado (entonces no se mueve).
+      if (actuales.some((p) => p.id === id)) return { ok: true };
+      await prisma.product.update({
+        where: { id },
+        data: { featuredPosition: actuales.length },
+      });
+    } else {
+      await prisma.product.update({ where: { id }, data: { featuredPosition: null } });
+      // Se cierra el hueco que dejó.
+      await renumerarDestacados(actuales.filter((p) => p.id !== id).map((p) => p.id));
+    }
+    return { ok: true };
+  } catch (error) {
+    console.error("setProductFeatured:", error);
+    return { ok: false, error: "No se pudo cambiar el destacado." };
+  }
+}
+
+/**
+ * Mueve un destacado un lugar a la izquierda (-1) o a la derecha (+1) en la
+ * portada. Si ya está en el extremo, no pasa nada.
+ */
+export async function moveFeaturedProduct(
+  id: string,
+  direction: -1 | 1,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!(await isCurrentUserAdmin())) return { ok: false, error: NOT_ADMIN };
+
+  try {
+    const orden = (await destacadosEnOrden()).map((p) => p.id);
+    const from = orden.indexOf(id);
+    const to = from + direction;
+    if (from === -1) return { ok: false, error: "Este producto no está destacado." };
+    if (to < 0 || to >= orden.length) return { ok: true }; // ya está en el extremo
+
+    [orden[from], orden[to]] = [orden[to], orden[from]];
+    await renumerarDestacados(orden);
+    return { ok: true };
+  } catch (error) {
+    console.error("moveFeaturedProduct:", error);
+    return { ok: false, error: "No se pudo cambiar el orden." };
   }
 }
 
