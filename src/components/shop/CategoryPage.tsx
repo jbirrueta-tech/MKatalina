@@ -11,7 +11,8 @@
  *     porque este es un componente de NAVEGADOR ("use client") y el navegador
  *     no puede consultar la base.
  *
- *   Uso:  <CategoryPage category="Aretes" products={products} />
+ *   Uso:  <CategoryPage title={type.name} description={type.description}
+ *                       products={products} />
  *
  * Lo que NO cambia:
  *   - Filtros (material, color, precio, solo en stock), orden y paginación,
@@ -23,7 +24,7 @@
  * ─── PATRÓN DE DATA ────────────────────────────────────────────────────
  *   La categoría se identifica con su ENUM en español ("Aretes",
  *   "Collares", "Pulseras", "Chokers"), igual en ambos idiomas. La
- *   etiqueta visible se traduce con t("product.categories.{Enum}").
+ *   etiqueta visible es el nombre del tipo, que llega ya resuelto por prop.
  * ============================================================================
  */
 
@@ -41,17 +42,23 @@ import { Pagination } from "@/components/shop/Pagination";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { Button } from "@/components/ui/button";
 import { getLocalized } from "@/lib/i18n-helpers";
-import type { Product, ProductCategory } from "@/types/product";
+import type { Product } from "@/types/product";
 import type { Locale } from "@/i18n/routing";
 
 const PRODUCTS_PER_PAGE = 16;
 
 interface CategoryPageProps {
   /**
-   * Enum en español de la categoría. Se usa para el título y la descripción
-   * visibles (messages.json).
+   * Nombre del tipo, ya en el idioma de la visita. Lo resuelve la página
+   * /[tipo] leyéndolo de la base: es lo que se escribe en el panel.
    */
-  category: ProductCategory;
+  title: string;
+
+  /**
+   * Descripción del tipo, también del panel. Puede llegar vacía: entonces
+   * no se muestra texto bajo el título.
+   */
+  description: string;
 
   /**
    * Productos visibles de la categoría, ya leídos de la base por la página
@@ -60,20 +67,19 @@ interface CategoryPageProps {
   products: Product[];
 }
 
-export function CategoryPage({ category, products }: CategoryPageProps) {
+export function CategoryPage({ title, description, products }: CategoryPageProps) {
   const locale = useLocale() as Locale;
-  const t = useTranslations("catalog");
-  const tProduct = useTranslations("product");
 
   const searchParams = useSearchParams();
 
-  /**
-   * Textos visibles desde messages.json:
-   *   - product.categories.{Enum}            → label corto ("Aretes" / "Earrings")
-   *   - catalog.categoryDescriptions.{Enum}  → descripción larga
+  /*
+   * El título y la descripción YA vienen resueltos desde la página /[tipo],
+   * que los lee del tipo en la base: son los textos que se escriben en
+   * /admin/catalogo/tipos. Antes se buscaban en messages.json con una clave
+   * por categoría, que no existía para un tipo nuevo creado en el panel.
    */
-  const categoryTitle = tProduct(`categories.${category}`);
-  const categoryDescription = t(`categoryDescriptions.${category}`);
+  const categoryTitle = title;
+  const categoryDescription = description;
 
   /**
    * Todos los productos de la categoría (llegan de la base vía prop).

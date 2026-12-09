@@ -53,12 +53,15 @@ import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useShopHref } from "@/components/providers/CatalogProvider";
 
 /**
  * Hero — primera sección de la home, ahora Client Component bilingüe.
  */
 export function Hero() {
   const t = useTranslations("homepage.hero");
+  // A dónde llevan los botones de "ver la colección" (ver useShopHref).
+  const shopHref = useShopHref();
 
   return (
     <section
@@ -111,7 +114,7 @@ export function Hero() {
             {/* CTAs: botón primario + link secundario */}
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Button asChild size="lg">
-                <Link href="/aretes">{t("ctaPrimary")}</Link>
+                <Link href={shopHref}>{t("ctaPrimary")}</Link>
               </Button>
 
               <Link

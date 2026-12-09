@@ -75,6 +75,8 @@ import { routing } from "@/i18n/routing";
  */
 interface MobileNavProps {
   categories: Array<{
+    /** Clave estable para React: el slug del tipo. */
+    key: string;
     label: string;
     href: string;
   }>;

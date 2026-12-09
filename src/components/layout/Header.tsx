@@ -32,32 +32,20 @@ import { SearchOverlay } from "@/components/layout/SearchOverlay";
 import { Button } from "@/components/ui/button";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { cn } from "@/lib/utils";
-import type { ProductCategory } from "@/types/product";
-
-interface NavCategoryData {
-  /** Enum de la sección; es la clave con la que llega el estado de la base. */
-  id: ProductCategory;
-  labelKey: "earrings" | "necklaces" | "bracelets" | "chokers";
-  href: string;
-}
-
-const navCategoriesData: NavCategoryData[] = [
-  { id: "Aretes", labelKey: "earrings", href: "/aretes" },
-  { id: "Collares", labelKey: "necklaces", href: "/collares" },
-  { id: "Pulseras", labelKey: "bracelets", href: "/pulseras" },
-  { id: "Chokers", labelKey: "chokers", href: "/chokers" },
-];
+import type { StoreType } from "@/lib/storefront-taxonomies";
 
 /**
- * activeCategories — qué secciones mostrar, y en qué orden, según la columna
- * "En la tienda" y el orden de /admin/catalogo/tipos. La lee el layout (que
- * sí puede consultar la base) y la pasa como prop: este componente es de
- * cliente y no tiene acceso a Prisma.
+ * types — las secciones del menú: los tipos ACTIVOS de la base, con su
+ * nombre ya en el idioma de la visita y en el orden de
+ * /admin/catalogo/tipos. Los lee el layout (que sí puede consultar la base)
+ * y los pasa como prop: este componente es de cliente y no tiene acceso a
+ * Prisma.
  *
- * Si no llega la prop se muestran todas, para que el Header nunca aparezca
- * sin menú si alguien lo usa sin pasarla.
+ * Antes las cuatro secciones estaban escritas aquí, con su dirección y su
+ * clave de traducción, así que un tipo nuevo creado en el panel no aparecía
+ * en el menú.
  */
-export function Header({ activeCategories }: { activeCategories?: ProductCategory[] }) {
+export function Header({ types = [] }: { types?: StoreType[] }) {
   const tNav = useTranslations("nav");
   const tHeader = useTranslations("header");
 
@@ -105,20 +93,12 @@ export function Header({ activeCategories }: { activeCategories?: ProductCategor
     ? "/login?redirect=/wishlist"
     : "/wishlist";
 
-  const translatedCategories = useMemo(() => {
-    // Sin prop → todas. Con prop → solo las activas, en el orden del panel.
-    const visibles = activeCategories
-      ? activeCategories
-          .map((id) => navCategoriesData.find((cat) => cat.id === id))
-          .filter((cat): cat is NavCategoryData => cat !== undefined)
-      : navCategoriesData;
-
-    return visibles.map((cat) => ({
-      labelKey: cat.labelKey,
-      label: tNav(cat.labelKey),
-      href: cat.href,
-    }));
-  }, [tNav, activeCategories]);
+  // El menú y el menú móvil usan la misma lista: nombre y dirección de
+  // cada tipo, tal como vienen de la base.
+  const navCategories = useMemo(
+    () => types.map((type) => ({ key: type.slug, label: type.name, href: type.href })),
+    [types],
+  );
 
   return (
     <>
@@ -134,15 +114,15 @@ export function Header({ activeCategories }: { activeCategories?: ProductCategor
           <div className="grid grid-cols-3 items-center">
             {/* COLUMNA 1: Navegación */}
             <div className="flex items-center gap-1 justify-self-start">
-              <MobileNav categories={translatedCategories} />
+              <MobileNav categories={navCategories} />
 
               <nav
                 className="hidden md:flex items-center gap-1"
                 aria-label={tNav("shop")}
               >
-                {translatedCategories.map((category) => (
+                {navCategories.map((category) => (
                   <Link
-                    key={category.labelKey}
+                    key={category.key}
                     href={category.href}
                     className={cn(
                       "px-4 py-2 text-xs uppercase tracking-[0.15em] font-medium",

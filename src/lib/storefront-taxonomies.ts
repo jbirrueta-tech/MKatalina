@@ -1,148 +1,160 @@
 /**
  * ============================================================================
- *  MKatalina · Qué TIPOS muestra la tienda · Fase 13 · Etapa 9A (interruptor)
+ *  MKatalina · Los TIPOS que muestra la tienda, leídos de la base
  * ============================================================================
  *
- *  QUÉ RESUELVE
- *  ------------
- *  El panel (/admin/catalogo/tipos) puede DESACTIVAR un tipo de producto.
- *  Un tipo desactivado debe desaparecer de toda la tienda: del menú, del menú
- *  móvil, de la portada, del pie, del sitemap, y su página debe responder 404.
+ *  QUÉ CAMBIÓ
+ *  ----------
+ *  Antes la tienda tenía los cuatro tipos escritos en el código: una carpeta
+ *  por tipo (/aretes, /collares…), el enum ProductCategory, y el nombre, la
+ *  frase y la descripción de cada uno en messages/es.json y en.json. Lo que
+ *  se escribía en el panel al editar un tipo (frase corta, descripción, foto)
+ *  no se publicaba en ninguna parte, y un tipo nuevo no obtenía página ni
+ *  entraba al menú sin tocar código.
  *
- *  EL PUENTE (temporal)
- *  --------------------
- *  Hoy la tienda todavía NO lee los tipos de la base: las cuatro secciones
- *  están escritas en código (las carpetas /aretes, /collares, /pulseras y
- *  /chokers, el enum ProductCategory y las traducciones de cada una).
- *  Por eso aquí hace falta decir QUÉ TIPO de la base corresponde a cada
- *  sección del sitio: es STORE_CATEGORY_TYPE_SLUG.
+ *  Ahora los tipos salen de la tabla product_types:
+ *    - el menú, el menú móvil, el pie, la portada y el sitemap se arman con
+ *      los tipos ACTIVOS, en el orden del panel;
+ *    - cada tipo tiene su página en /[tipo] (una sola ruta para todos), con
+ *      su nombre, su descripción y su foto;
+ *    - crear "Anillos" en el panel basta para que exista en la tienda.
  *
- *  Hoy las cuatro secciones coinciden con el slug de su tipo, así que el mapa
- *  se lee parejo. Aun así hace falta: si algún día se cambia el slug de un
- *  tipo en el panel, hay que actualizarlo aquí (o la sección se queda sin
- *  saber a qué fila corresponde).
+ *  BILINGÜE
+ *  --------
+ *  Estas funciones reciben el `locale` y devuelven los textos YA RESUELTOS
+ *  (nombre, frase y descripción en el idioma de la visita), porque los
+ *  componentes de cliente que los usan no pueden consultar la base.
  *
- *  Cuando llegue la etapa de TIPOS DINÁMICOS (la tienda leyendo los tipos de
- *  la base y una sola página /[tipo]), este archivo desaparece: bastará con
- *  consultar product_types donde isActive = true.
- *
- *  SI UN TIPO NO ESTÁ EN LA BASE
- *  -----------------------------
- *  La sección se sigue mostrando (no se esconde). Es a propósito: esconder
- *  es una decisión que se toma con el interruptor, y un slug renombrado o un
- *  tipo borrado no deben tumbar solos una sección del sitio sin que nadie lo
- *  haya pedido. Lo que se oculta es únicamente lo que se desactivó.
- *
- *  SOLO SERVIDOR: usa Prisma. Los componentes de cliente (Header, menú móvil,
- *  portada) reciben la lista ya resuelta como prop.
+ *  SOLO SERVIDOR (`server-only`): usa Prisma.
+ *  cache() de React: una consulta por petición aunque la pidan el menú, el
+ *  pie y la portada en la misma página.
  * ============================================================================
  */
 
 import "server-only";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
-import type { ProductCategory } from "@/types/product";
+
+/** Un tipo de producto tal como lo necesita la tienda, ya en un idioma. */
+export interface StoreType {
+  id: string;
+  /** Parte final de su dirección: /aretes, /collares… */
+  slug: string;
+  /** Nombre visible, en el idioma de la visita. */
+  name: string;
+  /** Frase corta para la portada. Cadena vacía si no se escribió. */
+  tagline: string;
+  /** Texto de su página (y descripción para buscadores). Puede ir vacío. */
+  description: string;
+  /** Foto para la portada y su página, o null si no tiene. */
+  imageUrl: string | null;
+  /** Dirección pública, lista para los enlaces. */
+  href: string;
+}
+
+/** Fila de product_types con lo que necesita la tienda. */
+interface TypeRow {
+  id: string;
+  slug: string;
+  nameEs: string;
+  nameEn: string;
+  taglineEs: string | null;
+  taglineEn: string | null;
+  descriptionEs: string;
+  descriptionEn: string;
+  imageUrl: string | null;
+}
+
+/** Fila → StoreType, resolviendo los textos al idioma de la visita. */
+function toStoreType(row: TypeRow, locale: string): StoreType {
+  const en = locale === "en";
+  return {
+    id: row.id,
+    slug: row.slug,
+    // El nombre en inglés es obligatorio en el panel, pero si quedara vacío
+    // se cae al español antes que mostrar un hueco.
+    name: (en ? row.nameEn : row.nameEs) || row.nameEs,
+    tagline: ((en ? row.taglineEn : row.taglineEs) ?? "").trim(),
+    description: ((en ? row.descriptionEn : row.descriptionEs) ?? "").trim(),
+    imageUrl: row.imageUrl,
+    href: `/${row.slug}`,
+  };
+}
+
+const SELECT = {
+  id: true,
+  slug: true,
+  nameEs: true,
+  nameEn: true,
+  taglineEs: true,
+  taglineEn: true,
+  descriptionEs: true,
+  descriptionEn: true,
+  imageUrl: true,
+} as const;
 
 /**
- * Sección del sitio → slug de su tipo en la base.
- * La clave es el enum que usan las traducciones, las migas de pan y
- * products.category; el valor es el slug de la fila en product_types.
- */
-export const STORE_CATEGORY_TYPE_SLUG: Record<ProductCategory, string> = {
-  Aretes: "aretes",
-  Collares: "collares",
-  Pulseras: "pulseras",
-  Chokers: "chokers",
-};
-
-/** Dirección pública de cada sección (siempre en español, como las carpetas). */
-export const STORE_CATEGORY_HREF: Record<ProductCategory, string> = {
-  Aretes: "/aretes",
-  Collares: "/collares",
-  Pulseras: "/pulseras",
-  Chokers: "/chokers",
-};
-
-/**
- * Clave de traducción de cada sección en el menú y el pie (namespace "nav"
- * de messages/es.json y en.json). Se queda aquí para que menú, pie y portada
- * usen la misma tabla y no haya dos listas que se desincronicen.
- */
-export const STORE_CATEGORY_NAV_KEY: Record<
-  ProductCategory,
-  "earrings" | "necklaces" | "bracelets" | "chokers"
-> = {
-  Aretes: "earrings",
-  Collares: "necklaces",
-  Pulseras: "bracelets",
-  Chokers: "chokers",
-};
-
-/** Orden en que se muestran si la base no dice otra cosa. */
-const ALL_STORE_CATEGORIES = Object.keys(STORE_CATEGORY_TYPE_SLUG) as ProductCategory[];
-
-/**
- * Las secciones que la tienda debe mostrar ahora mismo, en el ORDEN del panel
- * (la columna "position" de /admin/catalogo/tipos: subir y bajar ahí cambia
- * el menú y la portada).
+ * Los tipos que la tienda debe mostrar, en el ORDEN del panel (las flechas
+ * de /admin/catalogo/tipos mueven el menú, la portada y el pie).
  *
- * cache(): una sola consulta por petición aunque la pidan el menú, el pie y
- * la portada. No guarda nada entre visitas: lo que cambies en el panel se ve
- * en la siguiente carga.
+ * Solo los ACTIVOS: un tipo desactivado desaparece de la tienda junto con
+ * sus productos.
+ *
+ * Si la base no responde, devuelve lista vacía en lugar de reventar la
+ * página: el menú se queda sin las secciones, pero el sitio sigue en pie.
  */
-export const getActiveStoreCategories = cache(async (): Promise<ProductCategory[]> => {
-  let rows: { slug: string; isActive: boolean; position: number }[];
+export const getStoreTypes = cache(async (locale: string): Promise<StoreType[]> => {
   try {
-    rows = await prisma.productType.findMany({
-      select: { slug: true, isActive: true, position: true },
+    const rows = await prisma.productType.findMany({
+      where: { isActive: true },
       orderBy: [{ position: "asc" }, { nameEs: "asc" }],
+      select: SELECT,
     });
+    return rows.map((row) => toStoreType(row, locale));
   } catch (error) {
-    // Si la base no responde, la tienda se sigue viendo completa en lugar de
-    // quedarse sin menú: un fallo de lectura no es una orden de esconder.
-    console.error("getActiveStoreCategories:", error);
-    return ALL_STORE_CATEGORIES;
+    console.error("getStoreTypes:", error);
+    return [];
   }
-
-  const estadoPorSlug = new Map(rows.map((r) => [r.slug, r.isActive]));
-  const ordenPorSlug = new Map(rows.map((r, index) => [r.slug, index]));
-
-  return ALL_STORE_CATEGORIES.filter((category) => {
-    const slug = STORE_CATEGORY_TYPE_SLUG[category];
-    // Sin fila en la base → se muestra (ver la cabecera).
-    return estadoPorSlug.get(slug) ?? true;
-  }).sort((a, b) => {
-    const posA = ordenPorSlug.get(STORE_CATEGORY_TYPE_SLUG[a]);
-    const posB = ordenPorSlug.get(STORE_CATEGORY_TYPE_SLUG[b]);
-    // Las que no están en la base van al final, en su orden de siempre.
-    return (posA ?? Number.MAX_SAFE_INTEGER) - (posB ?? Number.MAX_SAFE_INTEGER);
-  });
 });
 
 /**
- * ¿Se puede entrar a la página de esta sección? La usan /aretes, /collares,
- * /pulseras y /chokers para responder 404 cuando su tipo está
- * desactivado (una dirección guardada en favoritos o indexada en Google no
- * debe seguir abriendo una sección retirada).
+ * Un tipo por su slug, o null si no existe o está desactivado. La página
+ * /[tipo] responde 404 con null: una dirección guardada en favoritos o
+ * indexada en Google no debe seguir abriendo una sección retirada.
  */
-export async function isStoreCategoryActive(category: ProductCategory): Promise<boolean> {
-  return (await getActiveStoreCategories()).includes(category);
-}
+export const getStoreType = cache(
+  async (locale: string, slug: string): Promise<StoreType | null> => {
+    const row = await prisma.productType.findFirst({
+      where: { slug, isActive: true },
+      select: SELECT,
+    });
+    return row ? toStoreType(row, locale) : null;
+  },
+);
+
+/** Los slugs de los tipos activos (para el sitemap). */
+export const getStoreTypeSlugs = cache(async (): Promise<string[]> => {
+  const rows = await prisma.productType.findMany({
+    where: { isActive: true },
+    orderBy: [{ position: "asc" }],
+    select: { slug: true },
+  });
+  return rows.map((r) => r.slug);
+});
 
 /**
- * Arregla un enlace fijo del sitio que apunta a la página de un tipo (por
- * ejemplo el botón "Ver productos" de Quiénes somos, que va a /aretes).
+ * Arregla un enlace fijo del sitio que apunta a la página de un tipo (el
+ * botón "Ver productos" de Quiénes somos, por ejemplo).
  *
- * Si ese tipo está desactivado, el enlace mandaría a un 404; entonces se
- * cambia por la primera sección activa y, si no queda ninguna, por la
- * portada. Los enlaces que no son de un tipo se devuelven tal cual.
+ * Si ese tipo ya no existe o está desactivado, el enlace mandaría a un 404;
+ * entonces se cambia por la primera sección activa y, si no queda ninguna,
+ * por la portada.
  */
 export async function resolveStoreCategoryHref(href: string): Promise<string> {
-  const entradas = Object.entries(STORE_CATEGORY_HREF) as [ProductCategory, string][];
-  const destino = entradas.find(([, ruta]) => ruta === href);
-  if (!destino) return href;
+  const slug = href.replace(/^\//, "");
+  if (!slug || slug.includes("/")) return href;
 
-  const activas = await getActiveStoreCategories();
-  if (activas.includes(destino[0])) return href;
-  return activas.length > 0 ? STORE_CATEGORY_HREF[activas[0]] : "/";
+  const tipos = await getStoreTypeSlugs();
+  if (tipos.includes(slug)) return href;
+  return tipos.length > 0 ? `/${tipos[0]}` : "/";
 }

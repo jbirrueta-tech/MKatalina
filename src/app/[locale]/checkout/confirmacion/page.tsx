@@ -113,6 +113,7 @@ import { toast } from "sonner";
 import { getLocalizedSafe } from "@/lib/i18n-helpers";
 import type { LocalizedString } from "@/lib/i18n-helpers";
 import type { Locale } from "@/i18n/routing";
+import { useShopHref } from "@/components/providers/CatalogProvider";
 
 /**
  * Tipo del item de la orden con soporte para datos legacy.
@@ -687,11 +688,13 @@ function SuccessHeader({
 
 function CTAButtons() {
   const t = useTranslations("checkout.confirmation.cta");
+  // A dónde lleva el botón de "seguir comprando" (ver useShopHref).
+  const shopHref = useShopHref();
 
   return (
     <div className="flex flex-col sm:flex-row gap-3 justify-center mt-12 max-w-md mx-auto">
       <Button asChild className="flex-1">
-        <Link href="/aretes">
+        <Link href={shopHref}>
           <ShoppingBag className="h-4 w-4" />
           {t("continueShopping")}
         </Link>

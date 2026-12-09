@@ -69,6 +69,7 @@ import { Container } from "@/components/layout/Container";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types/product";
+import { useShopHref } from "@/components/providers/CatalogProvider";
 
 /**
  * products — los destacados, ya leídos de la base por la portada
@@ -79,6 +80,8 @@ import type { Product } from "@/types/product";
  */
 export function FeaturedProducts({ products }: { products: Product[] }) {
   const t = useTranslations("homepage.featuredProducts");
+  // A dónde llevan los botones de "ver la colección" (ver useShopHref).
+  const shopHref = useShopHref();
 
   // Catálogo vacío u oculto: no se dibuja la sección (antes aquí salían
   // cuatro productos de muestra que no existían).
@@ -118,7 +121,7 @@ export function FeaturedProducts({ products }: { products: Product[] }) {
         {/* CTA "Ver toda la colección" centrado */}
         <div className="text-center">
           <Link
-            href="/aretes"
+            href={shopHref}
             className={cn(
               "group inline-flex items-center gap-2",
               "text-xs uppercase tracking-[0.15em] font-medium",

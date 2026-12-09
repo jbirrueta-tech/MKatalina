@@ -9,7 +9,7 @@
  *   - import Link cambia a "@/i18n/navigation"
  *   - Título, descripción y CTA principal traducidos desde "cart.empty.*"
  *   - Las 4 pills de categorías ya no tienen labels hardcoded en español;
- *     ahora resuelven sus labels desde "product.categories.{Enum}"
+ *     (los atajos ahora salen de los tipos de la base; ver abajo)
  *     (mismo namespace usado en navegación, breadcrumbs, etc.)
  *
  * Lo que NO cambia:
@@ -24,7 +24,7 @@
  * Las pills son atajos visuales a las 4 categorías del sitio. Cada pill:
  *   - Tiene un id (enum: "Aretes" | "Collares" | etc.) — estable, no se traduce
  *   - Tiene un href (URL en español: /aretes, /collares, etc.) — estable
- *   - Tiene un label visible — TRADUCIDO via t("product.categories.{id}")
+ *   - Tiene un label visible — el nombre del tipo, ya en el idioma
  *
  * Esto reutiliza el mismo namespace que ProductCard, Breadcrumb, etc.
  * Si en el futuro agregas una 5ta categoría, solo agregas la entrada
@@ -40,6 +40,7 @@ import { Link } from "@/i18n/navigation";
 import { ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useCatalog, useShopHref } from "@/components/providers/CatalogProvider";
 
 /**
  * Categorías a mostrar como atajos rápidos debajo del CTA principal.
@@ -48,17 +49,19 @@ import { cn } from "@/lib/utils";
  *   - id: enum estable (mismas claves que en product.categories)
  *   - href: URL del catálogo (siempre español, regardless del locale)
  *
- * El label visible se resuelve al renderizar con t("product.categories.{id}").
+ * El label visible es el nombre del tipo, que la base devuelve ya resuelto.
  *
  * El orden refleja la jerarquía visual del menú: Aretes primero (típicamente
  * la categoría con más tráfico), luego Collares, Pulseras, Chokers.
  */
-const categoryShortcuts = [
-  { id: "Aretes", href: "/aretes" },
-  { id: "Collares", href: "/collares" },
-  { id: "Pulseras", href: "/pulseras" },
-  { id: "Chokers", href: "/chokers" },
-] as const;
+/*
+ * Los atajos a las secciones salen de los TIPOS ACTIVOS de la base, en el
+ * orden del panel. Antes eran estas cuatro direcciones escritas a mano:
+ * un tipo nuevo no aparecía, y uno desactivado seguía enlazado a un 404.
+ *
+ * La lista llega por el contexto del catálogo (CatalogProvider), porque la
+ * página del carrito es de cliente y no puede consultar la base.
+ */
 
 export function EmptyCart() {
   /**
@@ -67,7 +70,11 @@ export function EmptyCart() {
    *   - product.categories: labels de las pills (Aretes/Earrings, etc.)
    */
   const t = useTranslations("cart.empty");
-  const tCategories = useTranslations("product.categories");
+  // A dónde llevan los botones de "ver la colección" (ver useShopHref).
+  const shopHref = useShopHref();
+  const { types } = useCatalog();
+  // Como máximo cuatro, para no llenar la pantalla si hay muchos tipos.
+  const categoryShortcuts = types.slice(0, 4);
 
   return (
     <div className="py-20 lg:py-24 text-center">
@@ -93,13 +100,13 @@ export function EmptyCart() {
       {/* CTA principal — botón grande hacia el catálogo */}
       <div className="mb-8">
         <Button asChild size="lg">
-          <Link href="/aretes">{t("ctaButton")}</Link>
+          <Link href={shopHref}>{t("ctaButton")}</Link>
         </Button>
       </div>
 
       {/*
-       * Atajos rápidos a las 4 categorías como "pills" discretas.
-       * Cada label se resuelve desde product.categories.{id}.
+       * Atajos a las secciones como "pills" discretas. El nombre de cada
+       * una viene del panel, ya en el idioma de la visita.
        */}
       <div className="flex flex-wrap items-center justify-center gap-2">
         {categoryShortcuts.map((cat) => (
@@ -114,7 +121,7 @@ export function EmptyCart() {
               "transition-colors"
             )}
           >
-            {tCategories(cat.id)}
+            {cat.name}
           </Link>
         ))}
       </div>

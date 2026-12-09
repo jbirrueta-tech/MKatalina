@@ -22,10 +22,7 @@
 
 import type { MetadataRoute } from "next";
 import { getAllProductSlugs } from "@/lib/products-db";
-import {
-  getActiveStoreCategories,
-  STORE_CATEGORY_HREF,
-} from "@/lib/storefront-taxonomies";
+import { getStoreTypeSlugs } from "@/lib/storefront-taxonomies";
 import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/seo";
 
@@ -86,9 +83,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
    * debe anunciarse en el sitemap: se le pediría a Google una página que ya
    * no existe. Vuelve solo al reactivar el tipo.
    */
-  const categoryPaths = (await getActiveStoreCategories()).map(
-    (category) => STORE_CATEGORY_HREF[category],
-  );
+  const categoryPaths = (await getStoreTypeSlugs()).map((slug) => `/${slug}`);
   const categoryEntries = categoryPaths.flatMap((path) =>
     generateEntriesForPath(path, { priority: 0.9, changeFrequency: "daily" }),
   );

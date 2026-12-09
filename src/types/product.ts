@@ -165,6 +165,21 @@ export interface Product {
   category: ProductCategory;
 
   /**
+   * Slug del TIPO al que pertenece (ej. "aretes"), para armar enlaces a su
+   * página sin adivinarlos a partir del nombre. Opcional: los productos que
+   * todavía no tienen tipo asignado no lo traen.
+   */
+  typeSlug?: string;
+
+  /**
+   * Nombre del tipo en los dos idiomas, tal como está en la base. Se usa
+   * para mostrar la etiqueta del tipo en la ficha; antes se traducía con una
+   * clave fija por categoría, que no existía para un tipo nuevo creado en
+   * el panel.
+   */
+  typeName?: LocalizedString;
+
+  /**
    * SKU del artículo (8 caracteres alfanuméricos), o undefined si aún no
    * tiene. Se muestra debajo del precio como "SKU: AR250103".
    */

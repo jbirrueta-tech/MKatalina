@@ -196,12 +196,14 @@ export function ProductCard({
       {/* ─── SECCIÓN TEXTO ─── */}
       <div className="pt-4 space-y-1">
         {/*
-         * Eyebrow: categoría traducida.
-         * product.category es enum en español ("Aretes"). El t() mapea
-         * a "Aretes" en es o "Earrings" en en según el namespace product.categories.
+         * Eyebrow: el nombre del TIPO de la pieza, en el idioma de la
+         * visita. Viene del propio producto (la base lo trae en los dos
+         * idiomas). Antes se traducía con una clave fija por categoría en
+         * messages.json; con un tipo nuevo creado en el panel ahí se habría
+         * visto la clave cruda en la tarjeta.
          */}
         <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          {t(`categories.${product.category}`)}
+          {product.typeName ? getLocalized(product.typeName, locale) : product.category}
         </p>
 
         {/*
