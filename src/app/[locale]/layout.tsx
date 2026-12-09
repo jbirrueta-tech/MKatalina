@@ -156,8 +156,10 @@ export async function generateMetadata({
       title: `${SITE_NAME} — ${locale === "es" ? "Joyería artesanal mexicana" : "Mexican handcrafted jewelry"}`,
       description: SITE_DESCRIPTION,
       images: [OG_DEFAULT_IMAGE],
-      creator: TWITTER_HANDLE,
-      site: TWITTER_HANDLE,
+      // Solo se declara la cuenta si la tienda de verdad tiene una (hoy
+      // TWITTER_HANDLE es null: no hay cuenta de X). Antes se publicaba un
+      // handle inventado como autor del sitio.
+      ...(TWITTER_HANDLE ? { creator: TWITTER_HANDLE, site: TWITTER_HANDLE } : {}),
     },
 
     robots: {

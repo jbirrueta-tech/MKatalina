@@ -5,7 +5,7 @@
  *
  * Cambios respecto a la versión anterior:
  *   - organizationSchema():
- *     * contactPoint.email: "hola@katalina.mx" → "hola@mkatalina.mx"
+ *     * contactPoint.email: "hola@katalina.mx" → "maria.katalina@mkatalina.com"
  *     * sameAs URLs: instagram/facebook.com/katalina.mx → mkatalina.mx
  *
  * Lo que NO cambia:
@@ -80,7 +80,7 @@ export function organizationSchema(): JsonLdObject {
       telephone: "+52-669-123-4567",
       contactType: "customer service",
       // Email actualizado al rebrand
-      email: "hola@mkatalina.mx",
+      email: "maria.katalina@mkatalina.com",
       areaServed: "MX",
       availableLanguage: ["es", "en"],
     },
