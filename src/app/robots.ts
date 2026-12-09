@@ -17,16 +17,16 @@
  * (Google, Bing) lo respetan. Crawlers maliciosos lo ignoran.
  * Para bloqueo real, necesitas autenticación, no solo robots.
  *
- * Qué bloqueamos:
- *   - /carrito: efímero, contiene datos personales del usuario
- *   - /checkout y /checkout/*: efímeros, transaccionales
- *   - /perfil, /wishlist, /mis-pedidos, /mis-apartados: privadas
- *   - /login, /registro: no aportan SEO, son formularios
- *   - /api/*: endpoints técnicos, no deben indexarse nunca
+ * Qué bloqueamos (rastreo):
+ *   - /api/*: endpoints de la aplicación, no son páginas
+ *   - /_next/*: archivos internos de Next.js
  *
  * Qué permitimos:
- *   - Todo lo demás (página principal, categorías, productos, páginas
- *     estáticas, FAQ)
+ *   - Todo lo demás. Las páginas privadas (carrito, checkout, entrar,
+ *     registrarse, cuenta, panel) SÍ se dejan rastrear y llevan "noindex"
+ *     en su metadata: es la única forma de que Google las saque del índice,
+ *     porque para leer un noindex tiene que poder entrar. Ver
+ *     src/lib/private-page-metadata.ts.
  *
  * Sitemap:
  *   Apuntamos al sitemap.xml que generamos en sitemap.ts. Google
@@ -60,31 +60,34 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
 
         /**
-         * disallow: páginas/secciones que NO queremos indexar.
+         * disallow: lo que NO queremos que se RASTREE.
          *
-         * El "/" al final indica que es un path. Los wildcards (*) sirven
-         * para cubrir patrones (ej. /checkout/* bloquea /checkout, /checkout/confirmacion, etc.).
+         * Los wildcards (*) cubren patrones (ej. /api/* cubre todos los
+         * endpoints).
+         */
+        /**
+         * Solo rutas TÉCNICAS, que no son páginas.
+         *
+         * Antes aquí estaban listadas las páginas privadas (/carrito,
+         * /checkout, /login, /perfil, /wishlist, /mis-pedidos,
+         * /mis-apartados…), con dos problemas:
+         *
+         *   1. Sin el idioma. Las direcciones reales del sitio son
+         *      /es/carrito y /en/carrito, así que "/carrito" no las
+         *      bloqueaba: la regla no hacía nada.
+         *   2. Bloquear el rastreo es lo contrario de lo que hace falta.
+         *      Para que Google SAQUE una página del índice tiene que poder
+         *      entrar y leer su "noindex"; si se le bloquea, nunca ve la
+         *      instrucción y la dirección puede quedar indexada igual.
+         *
+         * Ahora esas páginas se dejan rastrear y llevan noindex en su
+         * metadata (ver src/lib/private-page-metadata.ts).
          */
         disallow: [
-          // Rutas efímeras del flujo de compra
-          "/carrito",
-          "/checkout",
-          "/checkout/*",
-
-          // Rutas privadas del usuario (requieren login)
-          "/perfil",
-          "/wishlist",
-          "/mis-pedidos",
-          "/mis-apartados",
-
-          // Páginas de autenticación
-          "/login",
-          "/registro",
-
-          // API y endpoints técnicos
+          // Endpoints de la aplicación, no páginas.
           "/api/*",
 
-          // Archivos internos de Next.js (por si acaso)
+          // Archivos internos de Next.js.
           "/_next/*",
         ],
       },

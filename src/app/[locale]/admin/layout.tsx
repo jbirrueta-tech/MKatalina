@@ -13,11 +13,19 @@
 import { Container } from "@/components/layout/Container";
 import { AdminNav } from "@/components/layout/AdminNav";
 import { requireAdmin } from "@/lib/auth";
+import { PRIVATE_PAGE_METADATA } from "@/lib/private-page-metadata";
 
 const COPY = {
   es: { title: "Panel de administración" },
   en: { title: "Admin panel" },
 } as const;
+
+/*
+ * El panel de administración no se indexan: son privadas (ver
+ * src/lib/private-page-metadata.ts). Antes heredaban del layout de
+ * [locale] un robots index:true pensado para las páginas públicas.
+ */
+export const metadata = PRIVATE_PAGE_METADATA;
 
 export default async function AdminLayout({
   children,

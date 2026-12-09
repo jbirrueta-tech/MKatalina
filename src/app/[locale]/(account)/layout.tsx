@@ -41,6 +41,14 @@
 import { Container } from "@/components/layout/Container";
 import { AccountSidebar } from "@/components/account/AccountSidebar";
 import { requireUser } from "@/lib/auth";
+import { PRIVATE_PAGE_METADATA } from "@/lib/private-page-metadata";
+
+/*
+ * Las páginas de la cuenta no se indexan: son privadas (ver
+ * src/lib/private-page-metadata.ts). Antes heredaban del layout de
+ * [locale] un robots index:true pensado para las páginas públicas.
+ */
+export const metadata = PRIVATE_PAGE_METADATA;
 
 export default async function AccountLayout({
   children,
