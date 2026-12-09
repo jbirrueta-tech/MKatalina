@@ -67,7 +67,7 @@ export const SITE_NAME = "MKatalina";
  * automáticamente vía templates de Next metadata.
  */
 export const SITE_DESCRIPTION =
-  "Joyería artesanal mexicana hecha a mano. Aretes, collares, pulseras y gargantillas en plata 925, oro rosa y piedras naturales.";
+  "Joyería artesanal mexicana hecha a mano. Aretes, collares, pulseras y chokers en plata 925, oro rosa y piedras naturales.";
 
 /**
  * Locale del sitio. Por ahora español de México únicamente.

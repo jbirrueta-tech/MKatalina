@@ -458,7 +458,9 @@ export function ProductForm({
               <option value="">Elige…</option>
               {options.types.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.nameEs}
+                  {/* Un tipo desactivado se puede elegir, pero el producto no
+                      se vería en la tienda: se avisa aquí mismo. */}
+                  {t.isActive === false ? `${t.nameEs} (oculto en la tienda)` : t.nameEs}
                 </option>
               ))}
             </select>
@@ -472,7 +474,7 @@ export function ProductForm({
               <option value="">Sin colección</option>
               {options.collections.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.nameEs}
+                  {c.isActive === false ? `${c.nameEs} (oculta en la tienda)` : c.nameEs}
                 </option>
               ))}
             </select>

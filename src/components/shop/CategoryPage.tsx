@@ -22,7 +22,7 @@
  *
  * ─── PATRÓN DE DATA ────────────────────────────────────────────────────
  *   La categoría se identifica con su ENUM en español ("Aretes",
- *   "Collares", "Pulseras", "Gargantillas"), igual en ambos idiomas. La
+ *   "Collares", "Pulseras", "Chokers"), igual en ambos idiomas. La
  *   etiqueta visible se traduce con t("product.categories.{Enum}").
  * ============================================================================
  */

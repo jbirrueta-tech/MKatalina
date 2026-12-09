@@ -40,7 +40,7 @@
         "Aretes": "From minimalist designs for daily use to statement pieces for special occasions.",
         "Collares": "Delicate chains, personalized pendants and statement necklaces to complement every outfit.",
         "Pulseras": "Bangles, charms and woven bracelets. Combinable with each other to create a unique look.",
-        "Gargantillas": "Pieces that embrace the neck with elegance. Designs from minimalist to statement."
+        "Chokers": "Pieces that embrace the neck with elegance. Designs from minimalist to statement."
       },
       "columnTitles": {
         "byStyle": "By style",
@@ -246,7 +246,7 @@
         "Aretes": "From minimalist to statement",
         "Collares": "Pendants, chains and personalized",
         "Pulseras": "Bangles, charms and woven",
-        "Gargantillas": "Pieces that embrace with elegance"
+        "Chokers": "Pieces that embrace with elegance"
       },
       "imageAlt": "{category} by MKatalina on neutral background",
       "imagePlaceholder": "{category} image"
@@ -357,7 +357,7 @@
       "Aretes": "Earrings",
       "Collares": "Necklaces",
       "Pulseras": "Bracelets",
-      "Gargantillas": "Chokers"
+      "Chokers": "Chokers"
     },
     "materials": {
       "plata-925": "Sterling Silver 925",
@@ -522,13 +522,13 @@
       "Aretes": "From minimalist designs for daily use to statement pieces for special occasions. Handmade with sterling silver 925, rose gold, surgical steel and natural stones.",
       "Collares": "Delicate chains, meaningful pendants and statement necklaces. Pieces to wear every day or reserve for special moments.",
       "Pulseras": "Hand-woven bracelets, silver options and adjustable styles. Comfortable for daily wear and perfect for layering.",
-      "Gargantillas": "Close-to-neck designs with noble materials. From velvet to sterling silver 925 with natural stones."
+      "Chokers": "Close-to-neck designs with noble materials. From velvet to sterling silver 925 with natural stones."
     },
     "metaDescriptions": {
       "Aretes": "Handcrafted earrings in sterling silver 925, rose gold and surgical steel. Designs from minimalist to statement for every occasion.",
       "Collares": "Handcrafted necklaces in sterling silver 925, rose gold and natural stones. Chains, pendants and statement designs.",
       "Pulseras": "Hand-woven bracelets and sterling silver pieces. Adjustable, comfortable and designed for daily wear.",
-      "Gargantillas": "Handcrafted chokers in silver, velvet and leather. Unique pieces made by hand in Mexico."
+      "Chokers": "Handcrafted chokers in silver, velvet and leather. Unique pieces made by hand in Mexico."
     },
     "sortBar": {
       "productSingular": "product",

@@ -1,9 +1,9 @@
 /**
  * ============================================================================
- * PAGE: /[locale]/gargantillas — MKATALINA (Fase 13 · Etapa 3: productos desde la base)
+ * PAGE: /[locale]/chokers — MKATALINA (Fase 13 · Etapa 3: productos desde la base)
  * ============================================================================
  *
- * Página de la categoría "Gargantillas". Es un componente de SERVIDOR que:
+ * Página de la categoría "Chokers". Es un componente de SERVIDOR que:
  *   1. Lee de la base los productos visibles de la categoría
  *      (getProductsByCategory de src/lib/products-db.ts).
  *   2. Arma los datos estructurados para buscadores (migas de pan + lista).
@@ -25,12 +25,14 @@
  */
 
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { getTranslations, getLocale } from "next-intl/server";
 import { CategoryPage } from "@/components/shop/CategoryPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getProductsByCategory } from "@/lib/products-db";
 import { absoluteUrl, SITE_URL, SITE_NAME } from "@/lib/seo";
 import { breadcrumbSchema, itemListSchema } from "@/lib/jsonld";
+import { isStoreCategoryActive } from "@/lib/storefront-taxonomies";
 
 // Leer la base en cada visita (ver la cabecera).
 export const dynamic = "force-dynamic";
@@ -52,25 +54,25 @@ export async function generateMetadata({
   });
 
   // Título y descripción de la categoría, traducidos según el idioma.
-  const categoryTitle = tProduct("categories.Gargantillas");
-  const metaDescription = tCatalog("metaDescriptions.Gargantillas");
+  const categoryTitle = tProduct("categories.Chokers");
+  const metaDescription = tCatalog("metaDescriptions.Chokers");
 
   return {
     title: categoryTitle,
     description: metaDescription,
     alternates: {
-      canonical: absoluteUrl("/gargantillas"),
+      canonical: absoluteUrl("/chokers"),
     },
     openGraph: {
       // SITE_NAME viene de lib/seo.ts: el nombre de marca vive en un solo lugar.
       title: `${categoryTitle} · ${SITE_NAME}`,
       description: metaDescription,
-      url: absoluteUrl("/gargantillas"),
+      url: absoluteUrl("/chokers"),
     },
   };
 }
 
-export default async function GargantillasPage() {
+export default async function ChokersPage() {
   const locale = await getLocale();
   const tProduct = await getTranslations({
     locale,
@@ -81,16 +83,22 @@ export default async function GargantillasPage() {
     namespace: "breadcrumb",
   });
 
-  // Productos visibles de "Gargantillas", leídos de la base (ahora es asíncrono).
-  const products = await getProductsByCategory("Gargantillas");
+  // Tipo desactivado en /admin/catalogo/tipos → la página no existe para el
+  // público. Se responde 404 (y no una página vacía) para que una dirección
+  // guardada en favoritos o indexada en Google no siga abriendo una sección
+  // retirada. Al reactivar el tipo, la página vuelve sola.
+  if (!(await isStoreCategoryActive("Chokers"))) notFound();
+
+  // Productos visibles de "Chokers", leídos de la base (ahora es asíncrono).
+  const products = await getProductsByCategory("Chokers");
 
   const homeLabel = tBreadcrumb("home");
-  const categoryTitle = tProduct("categories.Gargantillas");
+  const categoryTitle = tProduct("categories.Chokers");
 
-  // Migas de pan para SEO: Inicio → Gargantillas.
+  // Migas de pan para SEO: Inicio → Chokers.
   const breadcrumbJsonLd = breadcrumbSchema([
     { name: homeLabel, url: SITE_URL },
-    { name: categoryTitle, url: absoluteUrl("/gargantillas") },
+    { name: categoryTitle, url: absoluteUrl("/chokers") },
   ]);
 
   // Lista de productos en formato de datos estructurados (para buscadores).
@@ -102,7 +110,7 @@ export default async function GargantillasPage() {
       <JsonLd data={itemListJsonLd} />
 
       {/* Los productos viajan como prop: CategoryPage ya no los busca. */}
-      <CategoryPage category="Gargantillas" products={products} />
+      <CategoryPage category="Chokers" products={products} />
     </>
   );
 }

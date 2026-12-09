@@ -130,7 +130,7 @@ export type ProductCategory =
   | "Aretes"
   | "Collares"
   | "Pulseras"
-  | "Gargantillas";
+  | "Chokers";
 
 /**
  * Product — tipo "lite" para listados.
@@ -156,7 +156,7 @@ export interface Product {
   /**
    * Categoría como enum tipado.
    *
-   * Valores válidos: "Aretes" | "Collares" | "Pulseras" | "Gargantillas"
+   * Valores válidos: "Aretes" | "Collares" | "Pulseras" | "Chokers"
    * El label visible se traduce vía t("product.categories.{category}").
    *
    * ANTES era `string` (cualquier valor). AHORA es ProductCategory

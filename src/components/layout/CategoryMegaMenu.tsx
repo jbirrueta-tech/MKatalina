@@ -4,7 +4,7 @@
  * ============================================================================
  *
  * Panel desplegable que aparece al hacer hover en una categoría del header
- * (Aretes, Collares, Pulseras, Gargantillas). Replica el patrón de Pandora:
+ * (Aretes, Collares, Pulseras, Chokers). Replica el patrón de Pandora:
  * dos columnas de sub-links a la izquierda + imagen destacada a la derecha
  * + CTA "Ver toda la colección" al fondo de los sub-links.
  *

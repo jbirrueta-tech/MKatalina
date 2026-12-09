@@ -19,6 +19,12 @@
  *                                    quedan "sin colección".
  *    moveTaxonomyItem          → sube o baja un lugar (orden del menú,
  *                                la portada y los filtros).
+ *    setTaxonomyActive         → ACTIVA o DESACTIVA un tipo o una colección.
+ *                                Desactivar NO borra: esconde el elemento de
+ *                                la tienda junto con sus productos y es
+ *                                reversible (ver canDeactivate en
+ *                                src/lib/taxonomy-schema.ts). Colores y
+ *                                materiales no tienen interruptor.
  *
  *  CADA acción verifica primero que quien llama sea administrador: una
  *  Server Action es un punto de entrada público y se protege por sí misma.
@@ -68,6 +74,9 @@ interface TaxonomyRow {
   imageUrl?: string | null;
   imageStoragePath?: string | null;
   hex?: string | null;
+  // Solo tipos y colecciones tienen esta columna; en colores y materiales
+  // llega undefined y se trata como activo.
+  isActive?: boolean;
   _count?: { products: number };
 }
 
@@ -147,6 +156,9 @@ function toItem(row: TaxonomyRow): TaxonomyItem {
       : null,
     hex: row.hex ?? null,
     position: row.position,
+    // Los catálogos sin interruptor (colores, materiales) no tienen la
+    // columna: se consideran siempre activos.
+    isActive: row.isActive ?? true,
     productCount: row._count?.products ?? 0,
   };
 }
@@ -170,9 +182,12 @@ export async function getProductTaxonomyOptions(): Promise<ProductTaxonomyOption
 
   const select = { id: true, nameEs: true } as const;
   const orderBy = [{ position: "asc" as const }, { nameEs: "asc" as const }];
+  // Tipos y colecciones traen también su estado: el formulario avisa cuando
+  // uno está desactivado (si se le asigna un producto, no se vería).
+  const selectConEstado = { ...select, isActive: true } as const;
   const [types, collections, colors, materials] = await Promise.all([
-    prisma.productType.findMany({ select, orderBy }),
-    prisma.collection.findMany({ select, orderBy }),
+    prisma.productType.findMany({ select: selectConEstado, orderBy }),
+    prisma.collection.findMany({ select: selectConEstado, orderBy }),
     prisma.color.findMany({ select: { ...select, hex: true }, orderBy }),
     prisma.material.findMany({ select, orderBy }),
   ]);
@@ -287,6 +302,68 @@ export async function deleteTaxonomyItem(
 
   if (row.imageStoragePath) await removeUnusedStorageFiles([row.imageStoragePath]);
   return { ok: true, detachedProducts: kind === "colecciones" ? inUse : 0 };
+}
+
+/* ─────────────────────────── Activar / desactivar ─────────────────────────── */
+
+export type SetTaxonomyActiveResult =
+  | { ok: true; item: TaxonomyItem }
+  | { ok: false; error: string };
+
+/**
+ * Enciende o apaga un tipo de producto o una colección.
+ *
+ * POR QUÉ existe además de "Borrar": borrar está protegido justamente porque
+ * un tipo en uso no se puede quitar sin dejar productos huérfanos. Pero sí
+ * hace falta poder RETIRAR una línea de la tienda (una temporada que se
+ * agotó, fotos pendientes, una colección que todavía no se anuncia) sin
+ * perder el tipo, sus textos, sus fotos ni sus productos. Eso es esto:
+ *
+ *   isActive = false → el elemento NO aparece en la tienda (menú, portada,
+ *                      pie, sitemap, su página responde 404) y sus productos
+ *                      salen del catálogo y no se pueden comprar ni apartar.
+ *   isActive = true  → todo vuelve exactamente como estaba.
+ *
+ * En el panel se sigue viendo y editando siempre, marcado como "Oculto".
+ *
+ * Solo tipos y colecciones (canDeactivate en src/lib/taxonomy-schema.ts):
+ * colores y materiales son filtros internos y no tienen interruptor.
+ */
+export async function setTaxonomyActive(
+  kind: string,
+  id: string,
+  isActive: boolean,
+): Promise<SetTaxonomyActiveResult> {
+  if (!(await isCurrentUserAdmin())) return { ok: false, error: NOT_ADMIN };
+  if (!isTaxonomyKind(kind)) return { ok: false, error: "Catálogo desconocido." };
+
+  // El interruptor no existe para colores ni materiales: se rechaza aquí
+  // también, no solo escondiendo el botón (una Server Action es pública).
+  if (!TAXONOMY_CONFIG[kind].canDeactivate) {
+    return {
+      ok: false,
+      error: `Los ${TAXONOMY_CONFIG[kind].plural.toLowerCase()} no se pueden desactivar.`,
+    };
+  }
+
+  const db = table(kind);
+  const row = await db.findUnique({ where: { id } });
+  if (!row) return { ok: false, error: "Este elemento ya no existe." };
+
+  try {
+    await db.update({ where: { id }, data: { isActive } });
+  } catch (error) {
+    console.error("setTaxonomyActive:", error);
+    return { ok: false, error: "No se pudo cambiar el estado. Inténtalo de nuevo." };
+  }
+
+  // Se devuelve la fila recién guardada CON su número de productos, para que
+  // la tabla del panel se actualice sin recargar la página.
+  const saved = await db.findUnique({
+    where: { id },
+    include: { _count: { select: { products: true } } },
+  });
+  return { ok: true, item: toItem(saved ?? { ...row, isActive }) };
 }
 
 /* ─────────────────────────────── Ordenar ─────────────────────────────── */

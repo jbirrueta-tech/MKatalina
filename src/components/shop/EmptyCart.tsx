@@ -51,13 +51,13 @@ import { cn } from "@/lib/utils";
  * El label visible se resuelve al renderizar con t("product.categories.{id}").
  *
  * El orden refleja la jerarquía visual del menú: Aretes primero (típicamente
- * la categoría con más tráfico), luego Collares, Pulseras, Gargantillas.
+ * la categoría con más tráfico), luego Collares, Pulseras, Chokers.
  */
 const categoryShortcuts = [
   { id: "Aretes", href: "/aretes" },
   { id: "Collares", href: "/collares" },
   { id: "Pulseras", href: "/pulseras" },
-  { id: "Gargantillas", href: "/gargantillas" },
+  { id: "Chokers", href: "/chokers" },
 ] as const;
 
 export function EmptyCart() {

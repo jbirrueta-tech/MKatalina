@@ -10,7 +10,7 @@
  *  listas son TABLAS que el admin administra (product_types, colors,
  *  materials, collections). Este script:
  *
- *    1. Crea los 4 tipos actuales (Aretes, Collares, Pulseras, Gargantillas)
+ *    1. Crea los 4 tipos actuales (Aretes, Collares, Pulseras, Chokers)
  *       con sus nombres en inglés, frases de portada y descripciones (los
  *       mismos textos que hoy muestra la tienda). Quedan SIN foto: la portada
  *       usaba rutas de ejemplo que no existen; sube las fotos reales desde
@@ -85,8 +85,8 @@ const TYPES = [
       "Hand-woven bracelets, silver options and adjustable styles. Comfortable for daily wear and perfect for layering.",
   },
   {
-    slug: "gargantillas",
-    nameEs: "Gargantillas",
+    slug: "chokers",
+    nameEs: "Chokers",
     nameEn: "Chokers",
     taglineEs: "Piezas que abrazan con elegancia",
     taglineEn: "Pieces that embrace with elegance",

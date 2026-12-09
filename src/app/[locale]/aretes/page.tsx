@@ -25,12 +25,14 @@
  */
 
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { getTranslations, getLocale } from "next-intl/server";
 import { CategoryPage } from "@/components/shop/CategoryPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getProductsByCategory } from "@/lib/products-db";
 import { absoluteUrl, SITE_URL, SITE_NAME } from "@/lib/seo";
 import { breadcrumbSchema, itemListSchema } from "@/lib/jsonld";
+import { isStoreCategoryActive } from "@/lib/storefront-taxonomies";
 
 // Leer la base en cada visita (ver la cabecera).
 export const dynamic = "force-dynamic";
@@ -80,6 +82,12 @@ export default async function AretesPage() {
     locale,
     namespace: "breadcrumb",
   });
+
+  // Tipo desactivado en /admin/catalogo/tipos → la página no existe para el
+  // público. Se responde 404 (y no una página vacía) para que una dirección
+  // guardada en favoritos o indexada en Google no siga abriendo una sección
+  // retirada. Al reactivar el tipo, la página vuelve sola.
+  if (!(await isStoreCategoryActive("Aretes"))) notFound();
 
   // Productos visibles de "Aretes", leídos de la base (ahora es asíncrono).
   const products = await getProductsByCategory("Aretes");

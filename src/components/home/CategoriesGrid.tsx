@@ -44,6 +44,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Container } from "@/components/layout/Container";
 import { cn } from "@/lib/utils";
+import type { ProductCategory } from "@/types/product";
 
 /**
  * Category — estructura interna de cada card.
@@ -53,7 +54,7 @@ import { cn } from "@/lib/utils";
  */
 interface Category {
   /** ID enum: misma clave que en product.categories y homepage.categoriesGrid.taglines */
-  id: "Aretes" | "Collares" | "Pulseras" | "Gargantillas";
+  id: ProductCategory;
   /** Ruta de la página de la categoría (siempre español) */
   href: string;
   /** Imagen representativa */
@@ -79,13 +80,23 @@ const categories: Category[] = [
     image: { src: "/placeholder-cat-pulseras.jpg" },
   },
   {
-    id: "Gargantillas",
-    href: "/gargantillas",
-    image: { src: "/placeholder-cat-gargantillas.jpg" },
+    id: "Chokers",
+    href: "/chokers",
+    image: { src: "/placeholder-cat-chokers.jpg" },
   },
 ];
 
-export function CategoriesGrid() {
+/**
+ * activeCategories — qué tipos tiene activados el panel, en su orden. La lee
+ * la portada (componente de servidor) y la pasa como prop, porque este
+ * componente es de cliente y no puede consultar la base. Un tipo desactivado
+ * no aparece en la cuadrícula. Sin prop se muestran todas.
+ */
+export function CategoriesGrid({
+  activeCategories,
+}: {
+  activeCategories?: ProductCategory[];
+}) {
   /**
    * 3 namespaces que usamos en esta sección:
    *   - t (homepage.categoriesGrid): eyebrow, title, taglines, imageAlt
@@ -97,6 +108,16 @@ export function CategoriesGrid() {
    */
   const t = useTranslations("homepage.categoriesGrid");
   const tCategories = useTranslations("product.categories");
+
+  // Solo las secciones activas, en el orden que diga el panel.
+  const visibleCategories = activeCategories
+    ? activeCategories
+        .map((id) => categories.find((c) => c.id === id))
+        .filter((c): c is Category => c !== undefined)
+    : categories;
+
+  // Sin ningún tipo activo no se dibuja la sección (mejor nada que un hueco).
+  if (visibleCategories.length === 0) return null;
 
   return (
     <section className="py-24">
@@ -113,7 +134,7 @@ export function CategoriesGrid() {
 
         {/* Grid 2 cols móvil / 4 cols desktop */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
-          {categories.map((category) => {
+          {visibleCategories.map((category) => {
             /**
              * Resolver textos por categoría:
              *   - label: nombre visible (Aretes / Earrings)

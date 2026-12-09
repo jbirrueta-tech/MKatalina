@@ -33,6 +33,10 @@
  *  ------
  *  - Solo se muestran productos con isActive = true (los retirados desde el
  *    panel desaparecen de la tienda, pero siguen en la base para el historial).
+ *  - Y SOLO si su TIPO y su COLECCIÓN también están activos: desactivar un
+ *    tipo o una colección en /admin/catalogo esconde de la tienda todos sus
+ *    productos, aunque cada producto siga marcado como visible (ver
+ *    VISIBLE_IN_STORE más abajo). Es reversible: al reactivarlos vuelven.
  *  - SOLO SERVIDOR (`server-only`): usa Prisma. El navegador recibirá el
  *    catálogo de otra forma en la Etapa 3B.
  *  - cache() de React: si una misma página pide el mismo dato dos veces
@@ -45,6 +49,7 @@
 import "server-only";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { VISIBLE_PRODUCT_WHERE } from "@/lib/product-visibility";
 import type {
   Product,
   ProductDetail,
@@ -169,6 +174,13 @@ function toProductDetail(
   };
 }
 
+/* ───────────────────────── Qué productos ve la tienda ─────────────────────────
+ * La regla (producto + su tipo + su colección activos) vive en un solo lugar,
+ * src/lib/product-visibility.ts, porque el cobro y el apartado la necesitan
+ * también. Aquí solo se le pone un nombre corto.
+ */
+const VISIBLE_IN_STORE = VISIBLE_PRODUCT_WHERE;
+
 /* ───────────────────────── Piezas bloqueadas por apartados ───────────────────────── */
 
 /**
@@ -194,7 +206,7 @@ const getBlockedUnits = cache(async (): Promise<Map<string, number>> => {
 export const getActiveProducts = cache(async (): Promise<Product[]> => {
   const [rows, blocked] = await Promise.all([
     prisma.product.findMany({
-      where: { isActive: true },
+      where: VISIBLE_IN_STORE,
       include: withImages,
       orderBy: { createdAt: "desc" },
     }),
@@ -212,7 +224,7 @@ export const getProductsByCategory = cache(
     const [rows, blocked] = await Promise.all([
       prisma.product.findMany({
         where: {
-          isActive: true,
+          ...VISIBLE_IN_STORE,
           category: { equals: category, mode: "insensitive" },
         },
         include: withImages,
@@ -229,7 +241,7 @@ export const getProductBySlug = cache(
   async (slug: string): Promise<Product | null> => {
     const [row, blocked] = await Promise.all([
       prisma.product.findFirst({
-        where: { slug, isActive: true },
+        where: { slug, ...VISIBLE_IN_STORE },
         include: withImages,
       }),
       getBlockedUnits(),
@@ -248,7 +260,7 @@ export const getProductDetail = cache(
   async (slug: string): Promise<ProductDetail | null> => {
     const [row, stats, blocked] = await Promise.all([
       prisma.product.findFirst({
-        where: { slug, isActive: true },
+        where: { slug, ...VISIBLE_IN_STORE },
         include: withImages,
       }),
       prisma.review.aggregate({
@@ -282,7 +294,7 @@ export const getRelatedProducts = cache(
     const [rows, blocked] = await Promise.all([
       prisma.product.findMany({
         where: {
-          isActive: true,
+          ...VISIBLE_IN_STORE,
           category: { equals: category, mode: "insensitive" },
           slug: { not: currentSlug },
         },
@@ -299,7 +311,7 @@ export const getRelatedProducts = cache(
 /** Slugs de todos los productos visibles (para el sitemap). */
 export const getAllProductSlugs = cache(async (): Promise<string[]> => {
   const rows = await prisma.product.findMany({
-    where: { isActive: true },
+    where: VISIBLE_IN_STORE,
     select: { slug: true },
   });
   return rows.map((r: { slug: string }) => r.slug);
