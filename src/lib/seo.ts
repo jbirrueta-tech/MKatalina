@@ -132,3 +132,47 @@ export function absoluteUrl(path: string): string {
   if (normalizedPath === "/") return SITE_URL;
   return `${SITE_URL}${normalizedPath}`;
 }
+
+/**
+ * localizedAlternates — el bloque `alternates` de una página, con su
+ * dirección canónica y sus versiones por idioma.
+ *
+ * POR QUÉ EXISTE
+ * Hasta diciembre de 2026 el canonical se declaraba UNA sola vez, en el
+ * layout de [locale], como la portada del idioma. En Next.js la metadata
+ * del layout se hereda, así que cada página que no declaraba el suyo
+ * terminaba diciéndole a Google "mi versión buena es la portada":
+ * /es/contacto, /es/faq, /es/privacidad y las demás se anunciaban como
+ * duplicados de la portada, que es justo lo que impide que se indexen por
+ * separado.
+ *
+ * Ahora cada página arma el suyo con esta función, y el layout ya no
+ * declara ninguno.
+ *
+ * El `path` va SIN idioma y con slash inicial ("/contacto", "/aretes"), o
+ * vacío para la portada. El idioma se agrega aquí, porque las direcciones
+ * reales del sitio lo llevan siempre (/es/contacto, /en/contacto): un
+ * canonical sin idioma apunta a una dirección que redirige, y el canonical
+ * debe ser la dirección final.
+ *
+ * `locales` son los idiomas del sitio y `defaultLocale` el de respaldo
+ * (x-default). Se reciben como parámetros para no acoplar este archivo a la
+ * configuración de next-intl.
+ */
+export function localizedAlternates(
+  locale: string,
+  path: string,
+  locales: readonly string[],
+  defaultLocale: string,
+): { canonical: string; languages: Record<string, string> } {
+  const clean = path === "/" ? "" : path;
+
+  const languages: Record<string, string> = {};
+  for (const loc of locales) {
+    languages[loc] = `${SITE_URL}/${loc}${clean}`;
+  }
+  // x-default: el idioma que Google sirve cuando no sabe cuál elegir.
+  languages["x-default"] = `${SITE_URL}/${defaultLocale}${clean}`;
+
+  return { canonical: `${SITE_URL}/${locale}${clean}`, languages };
+}

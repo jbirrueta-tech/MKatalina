@@ -33,7 +33,8 @@ import { PageHero } from "@/components/static/PageHero";
 import { ContactForm } from "@/components/static/ContactForm";
 import { contactContent } from "@/data/static-content";
 import { getLocalized } from "@/lib/i18n-helpers";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
+import { localizedAlternates } from "@/lib/seo";
 
 /* ─── SVGs INLINE DE REDES SOCIALES ─────────────────────────────────────
  *
@@ -77,6 +78,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: getLocalized(contactContent.hero.title, locale),
     description: getLocalized(contactContent.hero.subtitle, locale),
+    // Su propia dirección canónica y sus versiones por idioma (antes
+    // heredaba las de la portada; ver localizedAlternates).
+    alternates: localizedAlternates(
+      locale,
+      "/contacto",
+      routing.locales,
+      routing.defaultLocale,
+    ),
   };
 }
 

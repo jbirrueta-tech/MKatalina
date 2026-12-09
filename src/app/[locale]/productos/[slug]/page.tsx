@@ -61,10 +61,10 @@ import {
   getReviewPermission,
 } from "@/lib/reviews-db";
 import { formatPrice } from "@/lib/format";
-import { absoluteUrl, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { absoluteUrl, SITE_NAME, SITE_URL, localizedAlternates } from "@/lib/seo";
 import { productSchema, breadcrumbSchema } from "@/lib/jsonld";
 import { getLocalized } from "@/lib/i18n-helpers";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
 import type { Product } from "@/types/product";
 
 // Leer la base en cada visita (ver punto 2 de la cabecera).
@@ -175,14 +175,21 @@ export async function generateMetadata({
     ? absoluteUrl(product.images[0].src)
     : (product.images[0]?.src ?? absoluteUrl("/og-default.svg"));
 
-  const productUrl = absoluteUrl(`/productos/${product.slug}`);
+  const productUrl = absoluteUrl(`/${locale}/productos/${product.slug}`);
 
   return {
     title: productName,
     description,
 
     alternates: {
-      canonical: productUrl,
+      // Con idioma: /es/productos/slug. Antes era /productos/slug, que
+      // redirige, y el canonical debe ser la dirección final.
+      ...localizedAlternates(
+        locale,
+        `/productos/${product.slug}`,
+        routing.locales,
+        routing.defaultLocale,
+      ),
     },
 
     openGraph: {

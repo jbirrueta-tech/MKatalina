@@ -46,6 +46,33 @@ import { getStoreTypes } from "@/lib/storefront-taxonomies";
 import { getHomeTestimonials } from "@/lib/reviews-db";
 import { getFeaturedProducts } from "@/lib/products-db";
 import { getLocale } from "next-intl/server";
+import type { Metadata } from "next";
+import { localizedAlternates } from "@/lib/seo";
+import { routing } from "@/i18n/routing";
+
+/**
+ * La portada declara su propio canonical y sus versiones por idioma.
+ *
+ * Antes esto vivía en el layout, y como la metadata del layout se hereda,
+ * TODA página sin canonical propio terminaba anunciando la portada como su
+ * versión buena. Ahora cada página declara el suyo (ver localizedAlternates
+ * en src/lib/seo.ts); el título y la descripción siguen saliendo del layout.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  return {
+    alternates: localizedAlternates(
+      locale,
+      "/",
+      routing.locales,
+      routing.defaultLocale,
+    ),
+  };
+}
 
 export default async function Home() {
   /**

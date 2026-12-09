@@ -75,17 +75,21 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
 
-  // URL canónica del idioma activo (ej. https://…/es).
+  /*
+   * OJO: este layout YA NO declara `alternates` (canonical ni hreflang).
+   *
+   * La metadata del layout se hereda, así que cuando aquí se declaraba el
+   * canonical de la portada, TODA página que no declarara el suyo terminaba
+   * diciéndole a Google que su versión buena era la portada: /es/contacto,
+   * /es/faq, /es/privacidad y el resto se anunciaban como duplicados de la
+   * portada, lo que impide que se indexen por separado.
+   *
+   * Ahora cada página arma el suyo con localizedAlternates (src/lib/seo.ts);
+   * la portada lo hace en src/app/[locale]/page.tsx. Las páginas privadas
+   * (carrito, checkout, cuenta, panel) no declaran ninguno, y así Google se
+   * queda con su propia dirección en lugar de la de la portada.
+   */
   const canonicalUrl = `${SITE_URL}/${locale}`;
-
-  // Cada idioma soportado → su URL (Next.js genera los <link hreflang>).
-  const languages: Record<string, string> = {};
-  routing.locales.forEach((loc) => {
-    languages[loc] = `${SITE_URL}/${loc}`;
-  });
-
-  // x-default: el idioma de respaldo cuando Google no sabe cuál servir.
-  languages["x-default"] = `${SITE_URL}/${routing.defaultLocale}`;
 
   // OpenGraph espera códigos como "es_MX" / "en_US".
   const openGraphLocale = locale === "es" ? "es_MX" : "en_US";
@@ -178,10 +182,6 @@ export async function generateMetadata({
       ? { google: GOOGLE_SITE_VERIFICATION }
       : undefined,
 
-    alternates: {
-      canonical: canonicalUrl,
-      languages,
-    },
   };
 }
 

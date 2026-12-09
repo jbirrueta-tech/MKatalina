@@ -34,8 +34,9 @@ import { PageHero } from "@/components/static/PageHero";
 import { Button } from "@/components/ui/button";
 import { aboutContent } from "@/data/static-content";
 import { getLocalized, getLocalizedArray } from "@/lib/i18n-helpers";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
 import { resolveStoreCategoryHref } from "@/lib/storefront-taxonomies";
+import { localizedAlternates } from "@/lib/seo";
 
 /**
  * Mapping de nombres de iconos a componentes reales.
@@ -64,6 +65,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
+    // Su propia dirección canónica y sus versiones por idioma (antes
+    // heredaba las de la portada; ver localizedAlternates).
+    alternates: localizedAlternates(
+      locale,
+      "/quienes-somos",
+      routing.locales,
+      routing.defaultLocale,
+    ),
   };
 }
 
