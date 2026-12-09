@@ -118,7 +118,7 @@ const featuredProducts: Product[] = [
     id: "f4",
     slug: "gargantilla-ofelia",
     name: { es: "Gargantilla Ofelia", en: "Ofelia Choker" },
-    category: "Gargantillas",
+    category: "Chokers",
     price: 1450,
     images: [
       { src: "/placeholder-4.jpg", alt: "Gargantilla Ofelia con piedras" },

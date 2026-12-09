@@ -80,9 +80,9 @@ const categories: Category[] = [
     image: { src: "/placeholder-cat-pulseras.jpg" },
   },
   {
-    id: "Gargantillas",
-    href: "/gargantillas",
-    image: { src: "/placeholder-cat-gargantillas.jpg" },
+    id: "Chokers",
+    href: "/chokers",
+    image: { src: "/placeholder-cat-chokers.jpg" },
   },
 ];
 

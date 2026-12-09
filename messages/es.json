@@ -9,7 +9,7 @@
     "earrings": "Aretes",
     "necklaces": "Collares",
     "bracelets": "Pulseras",
-    "chokers": "Gargantillas",
+    "chokers": "Chokers",
     "about": "Quiénes somos",
     "contact": "Contacto",
     "faq": "Preguntas frecuentes",
@@ -40,7 +40,7 @@
         "Aretes": "Desde minimalistas para uso diario hasta piezas statement para ocasiones especiales.",
         "Collares": "Cadenas finas, dijes personalizables y collares de declaración para complementar cada outfit.",
         "Pulseras": "Brazaletes, charms y pulseras tejidas. Combinables entre sí para crear un look único.",
-        "Gargantillas": "Piezas que abrazan el cuello con elegancia. Diseños desde minimalistas hasta statement."
+        "Chokers": "Piezas que abrazan el cuello con elegancia. Diseños desde minimalistas hasta statement."
       },
       "columnTitles": {
         "byStyle": "Por estilo",
@@ -246,7 +246,7 @@
         "Aretes": "Desde minimalistas hasta statement",
         "Collares": "Dijes, cadenas y personalizados",
         "Pulseras": "Brazaletes, charms y tejidas",
-        "Gargantillas": "Piezas que abrazan con elegancia"
+        "Chokers": "Piezas que abrazan con elegancia"
       },
       "imageAlt": "{category} MKatalina sobre fondo neutro",
       "imagePlaceholder": "Imagen {category}"
@@ -357,7 +357,7 @@
       "Aretes": "Aretes",
       "Collares": "Collares",
       "Pulseras": "Pulseras",
-      "Gargantillas": "Gargantillas"
+      "Chokers": "Chokers"
     },
     "materials": {
       "plata-925": "Plata 925 (Sterling Silver)",
@@ -522,13 +522,13 @@
       "Aretes": "Desde minimalistas para uso diario hasta piezas statement para ocasiones especiales. Hechos a mano con plata 925, oro rosa, acero quirúrgico y piedras naturales.",
       "Collares": "Cadenas finas, dijes con significado y collares statement. Piezas para llevar todos los días o reservar para momentos especiales.",
       "Pulseras": "Tejidas a mano, pulseras de plata y opciones ajustables. Cómodas para uso diario y perfectas para crear capas.",
-      "Gargantillas": "Diseños cercanos al cuello con materiales nobles. Desde terciopelo hasta plata 925 con piedras naturales."
+      "Chokers": "Diseños cercanos al cuello con materiales nobles. Desde terciopelo hasta plata 925 con piedras naturales."
     },
     "metaDescriptions": {
       "Aretes": "Aretes hechos a mano en plata 925, oro rosa y acero quirúrgico. Diseños desde minimalistas hasta statement para todas las ocasiones.",
       "Collares": "Collares artesanales en plata 925, oro rosa y piedras naturales. Cadenas, dijes y diseños statement.",
       "Pulseras": "Pulseras tejidas a mano y de plata 925. Ajustables, cómodas y diseñadas para uso diario.",
-      "Gargantillas": "Gargantillas artesanales en plata, terciopelo y cuero. Piezas únicas hechas a mano en México."
+      "Chokers": "Chokers artesanales en plata, terciopelo y cuero. Piezas únicas hechas a mano en México."
     },
     "sortBar": {
       "productSingular": "producto",

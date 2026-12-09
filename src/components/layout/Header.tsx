@@ -45,7 +45,7 @@ const navCategoriesData: NavCategoryData[] = [
   { id: "Aretes", labelKey: "earrings", href: "/aretes" },
   { id: "Collares", labelKey: "necklaces", href: "/collares" },
   { id: "Pulseras", labelKey: "bracelets", href: "/pulseras" },
-  { id: "Gargantillas", labelKey: "chokers", href: "/gargantillas" },
+  { id: "Chokers", labelKey: "chokers", href: "/chokers" },
 ];
 
 /**

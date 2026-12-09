@@ -47,7 +47,7 @@ export const PRODUCT_CATEGORIES = [
   "Aretes",
   "Collares",
   "Pulseras",
-  "Gargantillas",
+  "Chokers",
 ] as const satisfies readonly ProductCategory[];
 
 export const PRODUCT_MATERIALS = [

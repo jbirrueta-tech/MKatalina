@@ -15,6 +15,11 @@
  *    antes de leer este archivo; en Vercel viene de sus variables). Si por
  *    alguna razón faltara, se usa el dominio de tu proyecto como respaldo.
  *
+ *  - redirects (NUEVO): el tipo de producto "Gargantillas" pasó a llamarse
+ *    "Chokers" y su página se movió de /gargantillas a /chokers. La dirección
+ *    vieja responde con una redirección PERMANENTE (301) para no perder el
+ *    posicionamiento en Google ni romper enlaces y favoritos.
+ *
  *  Si cambias este archivo, REINICIA `npm run dev`: no se recarga solo.
  * ============================================================================
  */
@@ -39,6 +44,39 @@ const nextConfig: NextConfig = {
         pathname: "/storage/v1/object/public/product-images/**",
       },
     ],
+  },
+
+  /**
+   * Direcciones viejas que deben seguir funcionando.
+   *
+   * /gargantillas → /chokers, con 301 (permanent: true), en los dos idiomas
+   * y también sin prefijo de idioma (next-intl redirige "/" al idioma que
+   * corresponda). Se conserva lo que venga después, por si algún día hay
+   * subpáginas: /gargantillas/terciopelo → /chokers/terciopelo.
+   */
+  async redirects() {
+    return [
+      {
+        source: "/:locale(es|en)/gargantillas",
+        destination: "/:locale/chokers",
+        permanent: true,
+      },
+      {
+        source: "/:locale(es|en)/gargantillas/:path*",
+        destination: "/:locale/chokers/:path*",
+        permanent: true,
+      },
+      {
+        source: "/gargantillas",
+        destination: "/chokers",
+        permanent: true,
+      },
+      {
+        source: "/gargantillas/:path*",
+        destination: "/chokers/:path*",
+        permanent: true,
+      },
+    ];
   },
 };
 

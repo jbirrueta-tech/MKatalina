@@ -13,14 +13,14 @@
  *  --------------------
  *  Hoy la tienda todavía NO lee los tipos de la base: las cuatro secciones
  *  están escritas en código (las carpetas /aretes, /collares, /pulseras y
- *  /gargantillas, el enum ProductCategory y las traducciones de cada una).
+ *  /chokers, el enum ProductCategory y las traducciones de cada una).
  *  Por eso aquí hace falta decir QUÉ TIPO de la base corresponde a cada
  *  sección del sitio: es STORE_CATEGORY_TYPE_SLUG.
  *
- *  OJO: la relación no siempre coincide con la dirección. La sección
- *  /gargantillas corresponde al tipo cuyo slug es "chokers" (así quedó
- *  nombrado en la base), no "gargantillas". Si algún día se cambia el slug
- *  de un tipo en el panel, hay que actualizar este mapa.
+ *  Hoy las cuatro secciones coinciden con el slug de su tipo, así que el mapa
+ *  se lee parejo. Aun así hace falta: si algún día se cambia el slug de un
+ *  tipo en el panel, hay que actualizarlo aquí (o la sección se queda sin
+ *  saber a qué fila corresponde).
  *
  *  Cuando llegue la etapa de TIPOS DINÁMICOS (la tienda leyendo los tipos de
  *  la base y una sola página /[tipo]), este archivo desaparece: bastará con
@@ -52,8 +52,7 @@ export const STORE_CATEGORY_TYPE_SLUG: Record<ProductCategory, string> = {
   Aretes: "aretes",
   Collares: "collares",
   Pulseras: "pulseras",
-  // La sección se llama "Gargantillas" en la tienda; el tipo, "Chokers".
-  Gargantillas: "chokers",
+  Chokers: "chokers",
 };
 
 /** Dirección pública de cada sección (siempre en español, como las carpetas). */
@@ -61,7 +60,7 @@ export const STORE_CATEGORY_HREF: Record<ProductCategory, string> = {
   Aretes: "/aretes",
   Collares: "/collares",
   Pulseras: "/pulseras",
-  Gargantillas: "/gargantillas",
+  Chokers: "/chokers",
 };
 
 /**
@@ -76,7 +75,7 @@ export const STORE_CATEGORY_NAV_KEY: Record<
   Aretes: "earrings",
   Collares: "necklaces",
   Pulseras: "bracelets",
-  Gargantillas: "chokers",
+  Chokers: "chokers",
 };
 
 /** Orden en que se muestran si la base no dice otra cosa. */
@@ -122,7 +121,7 @@ export const getActiveStoreCategories = cache(async (): Promise<ProductCategory[
 
 /**
  * ¿Se puede entrar a la página de esta sección? La usan /aretes, /collares,
- * /pulseras y /gargantillas para responder 404 cuando su tipo está
+ * /pulseras y /chokers para responder 404 cuando su tipo está
  * desactivado (una dirección guardada en favoritos o indexada en Google no
  * debe seguir abriendo una sección retirada).
  */

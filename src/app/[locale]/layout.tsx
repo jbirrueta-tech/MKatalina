@@ -108,6 +108,7 @@ export async function generateMetadata({
             "aretes plata 925",
             "collares oro rosa",
             "pulseras hechas a mano",
+            "chokers",
             "gargantillas",
             "joyería Mazatlán",
             SITE_NAME,
