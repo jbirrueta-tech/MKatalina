@@ -70,6 +70,12 @@ interface DbImageRow {
   position: number;
 }
 
+interface DbTypeRow {
+  slug: string;
+  nameEs: string;
+  nameEn: string;
+}
+
 interface DbProductRow {
   id: string;
   slug: string;
@@ -95,11 +101,18 @@ interface DbProductRow {
   careInstructionsEn: string[];
   createdAt: Date;
   images: DbImageRow[];
+  /** Su tipo, para el enlace a la sección y su etiqueta bilingüe. */
+  type?: DbTypeRow | null;
 }
 
-/** Incluir las imágenes ya ordenadas (la de position 0 = principal). */
+/**
+ * Qué se trae junto con cada producto: sus imágenes ya ordenadas (la de
+ * position 0 = principal) y su tipo, para poder enlazar a la página de la
+ * sección y mostrar su nombre en los dos idiomas.
+ */
 const withImages = {
   images: { orderBy: { position: "asc" as const } },
+  type: { select: { slug: true, nameEs: true, nameEn: true } },
 };
 
 /** Badges que sí se guardan en la base ("agotado" se deduce del stock). */
@@ -134,6 +147,8 @@ function toProduct(row: DbProductRow, blocked: number = 0): Product {
     images: row.images.map((img) => ({ src: img.url, alt: img.alt })),
     // Sin piezas disponibles = "agotado", sin importar el badge guardado.
     badge: available <= 0 ? "agotado" : storedBadge,
+    typeSlug: row.type?.slug,
+    typeName: row.type ? { es: row.type.nameEs, en: row.type.nameEn } : undefined,
     href: `/productos/${row.slug}`,
     inStock: available > 0,
     stock: available, // DISPONIBLES, no el stock crudo (ver la cabecera)
@@ -227,6 +242,27 @@ export const getProductsByCategory = cache(
           ...VISIBLE_IN_STORE,
           category: { equals: category, mode: "insensitive" },
         },
+        include: withImages,
+        orderBy: { createdAt: "desc" },
+      }),
+      getBlockedUnits(),
+    ]);
+    return rows.map((row) => toProduct(row, blocked.get(row.slug)));
+  },
+);
+
+/**
+ * Productos visibles de un TIPO, por el slug del tipo (ej. "aretes").
+ *
+ * Es la consulta que usa la página /[tipo]. Va por la relación typeId, no
+ * por la columna de texto `category`: así sigue funcionando aunque el tipo
+ * se renombre en el panel.
+ */
+export const getProductsByTypeSlug = cache(
+  async (typeSlug: string): Promise<Product[]> => {
+    const [rows, blocked] = await Promise.all([
+      prisma.product.findMany({
+        where: { ...VISIBLE_IN_STORE, type: { slug: typeSlug } },
         include: withImages,
         orderBy: { createdAt: "desc" },
       }),

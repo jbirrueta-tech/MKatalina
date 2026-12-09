@@ -30,10 +30,18 @@
 
 import { createContext, useContext, useMemo } from "react";
 import type { Product } from "@/types/product";
+import type { StoreType } from "@/lib/storefront-taxonomies";
 
 interface CatalogContextValue {
   /** Todos los productos visibles, del más nuevo al más antiguo. */
   products: Product[];
+  /**
+   * Los tipos ACTIVOS de la tienda, con su nombre ya en el idioma de la
+   * visita y en el orden del panel. Están aquí para los componentes de
+   * cliente que necesitan la lista y no la reciben por prop (por ejemplo
+   * EmptyCart, dentro de una página de cliente que no puede leer la base).
+   */
+  types: StoreType[];
   /** Producto por slug, o null si no existe o está retirado. */
   getBySlug: (slug: string) => Product | null;
   /**
@@ -47,9 +55,11 @@ const CatalogContext = createContext<CatalogContextValue | null>(null);
 
 export function CatalogProvider({
   products,
+  types = [],
   children,
 }: {
   products: Product[];
+  types?: StoreType[];
   children: React.ReactNode;
 }) {
   /**
@@ -63,11 +73,12 @@ export function CatalogProvider({
 
     return {
       products,
+      types,
       getBySlug: (slug) => bySlug.get(slug) ?? null,
       resolveSlug: (idOrSlug) =>
         bySlug.get(idOrSlug)?.slug ?? byId.get(idOrSlug)?.slug ?? null,
     };
-  }, [products]);
+  }, [products, types]);
 
   return (
     <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>
@@ -87,4 +98,21 @@ export function useCatalog(): CatalogContextValue {
     );
   }
   return ctx;
+}
+
+/**
+ * useShopHref — a dónde mandar los botones de "ver la colección".
+ *
+ * Varios lugares del sitio invitan a seguir comprando: el botón del hero,
+ * el carrito vacío, la wishlist vacía, "Mis apartados" vacío, el resumen
+ * del carrito y la confirmación de compra. Todos apuntaban a "/aretes"
+ * escrito a mano, así que si ese tipo se renombraba, se desactivaba o se
+ * borraba, todos esos botones llevaban a un 404.
+ *
+ * Ahora devuelven la PRIMERA sección activa (el primer tipo en el orden del
+ * panel) y, si no hubiera ninguna, la portada.
+ */
+export function useShopHref(): string {
+  const { types } = useCatalog();
+  return types[0]?.href ?? "/";
 }

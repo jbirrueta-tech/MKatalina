@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { ReservationCard } from "@/components/account/ReservationCard";
 import { useReservations } from "@/hooks/use-reservations";
 import { cn } from "@/lib/utils";
+import { useShopHref } from "@/components/providers/CatalogProvider";
 
 type TabId = "active" | "completed" | "history";
 
@@ -181,6 +182,8 @@ export default function ReservationsPage() {
  */
 function EmptyAllReservations() {
   const t = useTranslations("reservation.page.emptyAll");
+  // A dónde lleva el botón de "ver la colección" (ver useShopHref).
+  const shopHref = useShopHref();
 
   return (
     <div className="py-16 lg:py-20 text-center">
@@ -205,7 +208,7 @@ function EmptyAllReservations() {
       </p>
 
       <Button asChild size="lg">
-        <Link href="/aretes">{t("ctaButton")}</Link>
+        <Link href={shopHref}>{t("ctaButton")}</Link>
       </Button>
     </div>
   );

@@ -42,7 +42,7 @@ import { FeaturedProducts } from "@/components/home/FeaturedProducts";
 import { BrandStory } from "@/components/home/BrandStory";
 import { Testimonials } from "@/components/home/Testimonials";
 import { ReservationCTA } from "@/components/home/ReservationCTA";
-import { getActiveStoreCategories } from "@/lib/storefront-taxonomies";
+import { getStoreTypes } from "@/lib/storefront-taxonomies";
 import { getHomeTestimonials } from "@/lib/reviews-db";
 import { getFeaturedProducts } from "@/lib/products-db";
 import { getLocale } from "next-intl/server";
@@ -64,14 +64,15 @@ export default async function Home() {
    */
   const locale = await getLocale();
 
-  // Los tipos activados en /admin/catalogo/tipos: la cuadrícula de la
-  // portada solo pinta esos (es de cliente y no puede leer la base).
+  // Los tipos activados en /admin/catalogo/tipos, con su nombre, su frase y
+  // su foto: la cuadrícula de la portada pinta esos (es de cliente y no
+  // puede leer la base).
   // Los testimonios son reseñas REALES ya aprobadas; si no hay, la sección
   // de testimonios no se dibuja.
   // "Lo más nuevo": los destacados del panel, o los más recientes si no hay
   // ninguno destacado.
-  const [activeCategories, testimonials, featured] = await Promise.all([
-    getActiveStoreCategories(),
+  const [storeTypes, testimonials, featured] = await Promise.all([
+    getStoreTypes(locale),
     getHomeTestimonials(locale),
     getFeaturedProducts(4),
   ]);
@@ -79,7 +80,7 @@ export default async function Home() {
   return (
     <>
       <Hero />
-      <CategoriesGrid activeCategories={activeCategories} />
+      <CategoriesGrid types={storeTypes} />
       <FeaturedProducts products={featured} />
       <BrandStory />
       <Testimonials testimonials={testimonials} />

@@ -32,7 +32,7 @@ import { notFound } from "next/navigation";
 import { playfair, dmSans } from "@/lib/fonts";
 import { Toaster } from "@/components/ui/sonner";
 import { Header } from "@/components/layout/Header";
-import { getActiveStoreCategories } from "@/lib/storefront-taxonomies";
+import { getStoreTypes } from "@/lib/storefront-taxonomies";
 import { Footer } from "@/components/layout/Footer";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CatalogProvider } from "@/components/providers/CatalogProvider";
@@ -197,14 +197,14 @@ export default async function LocaleLayout({
 
   setRequestLocale(locale);
 
-  // Traducciones, catálogo y secciones visibles en paralelo (no dependen
-  // uno del otro). activeCategories = los tipos que el panel tiene activados;
-  // decide qué entradas muestra el menú (y el menú móvil, que las recibe del
-  // Header).
-  const [messages, catalog, activeCategories] = await Promise.all([
+  // Traducciones, catálogo y tipos en paralelo (no dependen uno del otro).
+  // storeTypes = los tipos ACTIVOS de la base, con su nombre ya en este
+  // idioma: son las entradas del menú y del menú móvil, y también las usan
+  // los componentes de cliente que necesiten la lista (ver CatalogProvider).
+  const [messages, catalog, storeTypes] = await Promise.all([
     getMessages(),
     getActiveProducts(),
-    getActiveStoreCategories(),
+    getStoreTypes(locale),
   ]);
 
   return (
@@ -218,12 +218,12 @@ export default async function LocaleLayout({
            * las páginas y el Footer: todo lo que use useCart, useWishlist o
            * useCatalog debe quedar dentro.
            */}
-          <CatalogProvider products={catalog}>
+          <CatalogProvider products={catalog} types={storeTypes}>
             {/* Structured data global */}
             <JsonLd data={organizationSchema()} />
             <JsonLd data={websiteSchema()} />
 
-            <Header activeCategories={activeCategories} />
+            <Header types={storeTypes} />
             <main>{children}</main>
             <Footer />
             <Toaster />

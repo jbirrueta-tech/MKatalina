@@ -26,7 +26,7 @@ import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { useWishlist } from "@/hooks/use-wishlist";
-import { useCatalog } from "@/components/providers/CatalogProvider";
+import { useCatalog, useShopHref } from "@/components/providers/CatalogProvider";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types/product";
 
@@ -103,6 +103,8 @@ function WishlistGrid({ products }: { products: Product[] }) {
  */
 function EmptyWishlist() {
   const t = useTranslations("wishlistPage.empty");
+  // A dónde lleva el botón de "ver la colección" (ver useShopHref).
+  const shopHref = useShopHref();
 
   return (
     <div className="py-16 lg:py-20 text-center">
@@ -123,7 +125,7 @@ function EmptyWishlist() {
       </p>
 
       <Button asChild size="lg">
-        <Link href="/aretes">{t("ctaButton")}</Link>
+        <Link href={shopHref}>{t("ctaButton")}</Link>
       </Button>
     </div>
   );

@@ -258,6 +258,19 @@ export default async function ProductDetailPage({ params }: PageProps) {
     colorText,
   );
 
+  /*
+   * Enlace y etiqueta de la sección a la que pertenece la pieza, para las
+   * migas de pan. Antes la dirección se adivinaba pasando el nombre de la
+   * categoría a minúsculas ("Chokers" → /chokers), lo que se rompe con
+   * cualquier tipo cuyo nombre no coincida con su slug (acentos, dos
+   * palabras, un nombre en inglés distinto). Ahora se usa el slug real del
+   * tipo, y su nombre en el idioma de la visita.
+   */
+  const typeHref = product.typeSlug ? `/${product.typeSlug}` : "/";
+  const typeLabel = product.typeName
+    ? getLocalized(product.typeName, locale)
+    : product.category;
+
   // Hasta 4 productos visibles de la misma categoría, sin el actual.
   const related = await getRelatedProducts(product.slug, product.category, 4);
 
@@ -273,8 +286,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
   const breadcrumbJsonLd = breadcrumbSchema([
     { name: "Inicio", url: SITE_URL },
     {
-      name: product.category,
-      url: absoluteUrl(`/${product.category.toLowerCase()}`),
+      name: typeLabel,
+      url: absoluteUrl(typeHref),
     },
     { name: productName, url: absoluteUrl(`/productos/${product.slug}`) },
   ]);
@@ -289,8 +302,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
         <Breadcrumb
           items={[
             {
-              label: product.category,
-              href: `/${product.category.toLowerCase()}`,
+              label: typeLabel,
+              href: typeHref,
             },
             { label: productName },
           ]}

@@ -74,7 +74,15 @@ export function ProductInfo({ product }: ProductInfoProps) {
        * product.category es enum en español ("Aretes" / "Collares" / etc.)
        */}
       <p className="text-xs uppercase tracking-[0.3em] text-accent">
-        {t(`categories.${product.category}`)}
+        {/*
+          Etiqueta del tipo. Viene del propio producto (nombre del tipo en
+          los dos idiomas, tal como está en la base). Antes se buscaba una
+          clave fija por categoría en messages.json, que no existe para un
+          tipo nuevo creado en el panel: ahí se habría visto la clave cruda.
+        */}
+        {product.typeName
+          ? getLocalized(product.typeName, locale)
+          : product.category}
       </p>
 
       <h1 className="font-display text-4xl md:text-5xl font-medium tracking-tight leading-[1.1]">

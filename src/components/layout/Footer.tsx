@@ -17,22 +17,21 @@
  * ============================================================================
  */
 
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { Container } from "@/components/layout/Container";
 import { Logo } from "@/components/layout/Logo";
 import { NewsletterForm } from "@/components/layout/NewsletterForm";
-import {
-  getActiveStoreCategories,
-  STORE_CATEGORY_HREF,
-  STORE_CATEGORY_NAV_KEY,
-} from "@/lib/storefront-taxonomies";
+import { getStoreTypes } from "@/lib/storefront-taxonomies";
 import { cn } from "@/lib/utils";
 
 interface FooterColumn {
   titleKey: string;
   links: Array<{
-    labelKey: string;
+    /** Texto ya resuelto, o clave de traducción si `labelKey` es true. */
+    label: string;
+    /** true = `label` es una clave de messages.json y hay que traducirla. */
+    translate: boolean;
     href: string;
   }>;
 }
@@ -47,17 +46,17 @@ const staticFooterColumns: FooterColumn[] = [
   {
     titleKey: "support",
     links: [
-      { labelKey: "faq", href: "/faq" },
-      { labelKey: "contact", href: "/contacto" },
-      { labelKey: "policies", href: "/politicas" },
+      { label: "faq", translate: true, href: "/faq" },
+      { label: "contact", translate: true, href: "/contacto" },
+      { label: "policies", translate: true, href: "/politicas" },
     ],
   },
   {
     titleKey: "legal",
     links: [
-      { labelKey: "about", href: "/quienes-somos" },
-      { labelKey: "privacy", href: "/privacidad" },
-      { labelKey: "terms", href: "/terminos" },
+      { label: "about", translate: true, href: "/quienes-somos" },
+      { label: "privacy", translate: true, href: "/privacidad" },
+      { label: "terms", translate: true, href: "/terminos" },
     ],
   },
 ];
@@ -66,14 +65,16 @@ const staticFooterColumns: FooterColumn[] = [
  * Columna "Tienda" (solo tipos activos, en el orden del panel) + las fijas.
  * Si no queda ningún tipo activo, la columna no se dibuja.
  */
-async function buildFooterColumns(): Promise<FooterColumn[]> {
-  const activeCategories = await getActiveStoreCategories();
+async function buildFooterColumns(locale: string): Promise<FooterColumn[]> {
+  const types = await getStoreTypes(locale);
 
   const shopColumn: FooterColumn = {
     titleKey: "shop",
-    links: activeCategories.map((category) => ({
-      labelKey: STORE_CATEGORY_NAV_KEY[category],
-      href: STORE_CATEGORY_HREF[category],
+    // Nombres ya resueltos: vienen del panel, no de messages.json.
+    links: types.map((type) => ({
+      label: type.name,
+      translate: false,
+      href: type.href,
     })),
   };
 
@@ -135,7 +136,7 @@ export async function Footer() {
   const currentYear = new Date().getFullYear();
 
   // Columnas con la "Tienda" armada según los tipos activos del panel.
-  const footerColumns = await buildFooterColumns();
+  const footerColumns = await buildFooterColumns(await getLocale());
 
   return (
     <footer className="bg-primary text-primary-foreground mt-24">
@@ -184,7 +185,7 @@ export async function Footer() {
                         "hover:text-accent transition-colors duration-200",
                       )}
                     >
-                      {tNav(link.labelKey)}
+                      {link.translate ? tNav(link.label) : link.label}
                     </Link>
                   </li>
                 ))}

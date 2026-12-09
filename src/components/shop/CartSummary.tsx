@@ -53,6 +53,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useShopHref } from "@/components/providers/CatalogProvider";
 
 interface CartSummaryProps {
   /** Total de unidades en el carrito (suma de cantidades) */
@@ -69,6 +70,8 @@ export function CartSummary({
   subtotal,
 }: CartSummaryProps) {
   const t = useTranslations("cart");
+  // A dónde llevan los botones de "ver la colección" (ver useShopHref).
+  const shopHref = useShopHref();
 
   /**
    * Determinar palabras pluralizadas para uniqueCount e itemCount.
@@ -161,7 +164,7 @@ export function CartSummary({
        * guardar la categoría desde donde vino el usuario y devolverlo ahí.
        */}
       <Link
-        href="/aretes"
+        href={shopHref}
         className={cn(
           "block text-center text-xs uppercase tracking-[0.15em]",
           "text-muted-foreground hover:text-accent transition-colors",
