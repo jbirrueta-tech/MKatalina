@@ -485,6 +485,15 @@ model Product {
   // historial. Se usa en lugar de borrar productos que ya tuvieron ventas.
   isActive Boolean @default(true)
 
+  // DESTACADO EN LA PORTADA ("Lo más nuevo").
+  //   null  = no está destacado;
+  //   0,1,2 = sí, y en ese orden de izquierda a derecha.
+  // Una sola columna para las dos cosas: así no puede quedar un producto
+  // "destacado pero sin lugar" ni al revés. El panel la maneja con el botón
+  // Destacar y las flechas (ver setProductFeatured y moveFeaturedProduct en
+  // src/actions/admin-products.ts).
+  featuredPosition Int?
+
   // Dimensiones físicas, todas opcionales. Los números son universales; solo
   // las notas se traducen.
   lengthCm        Float?
@@ -508,6 +517,7 @@ model Product {
   @@index([typeId, isActive])
   @@index([collectionId, isActive])
   @@index([createdAt])
+  @@index([featuredPosition]) // los destacados de la portada, en orden
   @@map("products")
 }
 

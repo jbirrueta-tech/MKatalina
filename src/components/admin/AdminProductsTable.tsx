@@ -41,7 +41,10 @@ import { toast } from "sonner";
 import { Link } from "@/i18n/navigation";
 import {
   deleteProduct,
+  getAdminProducts,
   setProductActive,
+  setProductFeatured,
+  moveFeaturedProduct,
   updateProductStock,
   type AdminProductRow,
 } from "@/actions/admin-products";
@@ -80,6 +83,21 @@ export function AdminProductsTable({
   const [busyId, setBusyId] = useState<string | null>(null);
   // Qué fila está pidiendo confirmación para eliminar.
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  /**
+   * Vuelve a leer la lista completa del servidor.
+   *
+   * Hace falta al tocar los destacados: el servidor renumera los lugares de
+   * TODOS ellos, así que parchear solo la fila que se tocó dejaría los
+   * números de las demás desfasados respecto a la portada.
+   */
+  const refreshRows = async () => {
+    const rows = await getAdminProducts();
+    if (rows.length > 0) setProducts(rows);
+  };
+
+  /** Cuántos productos están destacados (para desactivar la última flecha). */
+  const featuredCount = products.filter((p) => p.featuredPosition !== null).length;
 
   /** Cambia los datos de una fila en la lista local. */
   const patchRow = (id: string, changes: Partial<AdminProductRow>) =>
@@ -148,6 +166,41 @@ export function AdminProductsTable({
     }
     patchRow(row.id, { isActive: next });
     toast.success(next ? "Producto visible en la tienda" : "Producto oculto de la tienda");
+  };
+
+  /**
+   * Destaca el producto en "Lo más nuevo" de la portada, o lo quita.
+   *
+   * El servidor renumera los lugares de todos los destacados, así que se
+   * vuelve a leer la lista completa en lugar de parchear solo esta fila.
+   */
+  const handleToggleFeatured = async (row: AdminProductRow) => {
+    const next = row.featuredPosition === null;
+    setBusyId(row.id);
+    const res = await setProductFeatured(row.id, next);
+    setBusyId(null);
+    if (!res.ok) {
+      toast.error(res.error ?? "No se pudo cambiar el destacado");
+      return;
+    }
+    await refreshRows();
+    toast.success(
+      next
+        ? `"${row.nameEs}" se destacó en la portada`
+        : `"${row.nameEs}" ya no está destacado`,
+    );
+  };
+
+  /** Mueve un destacado a la izquierda (-1) o a la derecha (+1). */
+  const handleMoveFeatured = async (row: AdminProductRow, direction: -1 | 1) => {
+    setBusyId(row.id);
+    const res = await moveFeaturedProduct(row.id, direction);
+    setBusyId(null);
+    if (!res.ok) {
+      toast.error(res.error ?? "No se pudo cambiar el orden");
+      return;
+    }
+    await refreshRows();
   };
 
   /** Elimina (o, si ya tuvo ventas, oculta) el producto. */
@@ -258,6 +311,7 @@ export function AdminProductsTable({
                 <th className="py-3 pr-4 font-medium text-right">Precio</th>
                 <th className="py-3 pr-4 font-medium">Stock</th>
                 <th className="py-3 pr-4 font-medium">Tienda</th>
+                <th className="py-3 pr-4 font-medium">Portada</th>
                 <th className="py-3 font-medium text-right">Acciones</th>
               </tr>
             </thead>
@@ -358,6 +412,67 @@ export function AdminProductsTable({
                       >
                         {row.isActive ? "Visible" : "Oculto"}
                       </button>
+                    </td>
+
+                    {/*
+                      Destacado en "Lo más nuevo" de la portada. Cuando lo
+                      está, se muestra su lugar y las flechas para moverlo.
+                      Un producto oculto en la tienda tampoco sale en la
+                      portada, aunque esté destacado: se avisa aquí.
+                    */}
+                    <td className="py-3 pr-4 whitespace-nowrap">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFeatured(row)}
+                          disabled={busy}
+                          className={cn(
+                            "px-3 h-8 rounded-full text-xs font-medium border transition-colors whitespace-nowrap disabled:opacity-50",
+                            row.featuredPosition !== null
+                              ? "border-accent text-accent hover:bg-accent/10"
+                              : "border-border text-muted-foreground hover:text-foreground",
+                          )}
+                          title={
+                            row.featuredPosition !== null
+                              ? "Clic para quitarlo de la portada"
+                              : "Clic para destacarlo en la portada"
+                          }
+                        >
+                          {row.featuredPosition !== null
+                            ? `Destacado ${row.featuredPosition + 1}`
+                            : "Destacar"}
+                        </button>
+
+                        {row.featuredPosition !== null && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Mover ${row.nameEs} antes en la portada`}
+                              title="Mover antes"
+                              disabled={busy || row.featuredPosition === 0}
+                              onClick={() => handleMoveFeatured(row, -1)}
+                              className="h-8 w-7 rounded-md border border-border text-xs hover:bg-muted disabled:opacity-30"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Mover ${row.nameEs} después en la portada`}
+                              title="Mover después"
+                              disabled={busy || row.featuredPosition === featuredCount - 1}
+                              onClick={() => handleMoveFeatured(row, 1)}
+                              className="h-8 w-7 rounded-md border border-border text-xs hover:bg-muted disabled:opacity-30"
+                            >
+                              ↓
+                            </button>
+                          </>
+                        )}
+                      </div>
+                      {row.featuredPosition !== null && !row.isActive && (
+                        <div className="text-[11px] text-muted-foreground mt-1">
+                          Oculto: no sale en la portada
+                        </div>
+                      )}
                     </td>
 
                     {/* Editar y eliminar (eliminar pide confirmación en la misma fila) */}

@@ -308,6 +308,44 @@ export const getRelatedProducts = cache(
   },
 );
 
+/**
+ * Los productos DESTACADOS para "Lo más nuevo" de la portada, en el orden
+ * que fijó el panel (columna featuredPosition).
+ *
+ * Si no hay ninguno destacado, devuelve los visibles MÁS RECIENTES: así la
+ * portada nunca se queda sin esa sección por olvido, y en cuanto se destaque
+ * el primero, manda el panel.
+ *
+ * Antes esta sección mostraba cuatro productos inventados escritos en el
+ * código (nombres, precios y fotos de muestra), que se veían aunque el
+ * catálogo real estuviera vacío u oculto.
+ */
+export const getFeaturedProducts = cache(
+  async (limit: number = 4): Promise<Product[]> => {
+    const [destacados, blocked] = await Promise.all([
+      prisma.product.findMany({
+        where: { ...VISIBLE_IN_STORE, featuredPosition: { not: null } },
+        include: withImages,
+        orderBy: { featuredPosition: "asc" },
+        take: limit,
+      }),
+      getBlockedUnits(),
+    ]);
+    if (destacados.length > 0) {
+      return destacados.map((row) => toProduct(row, blocked.get(row.slug)));
+    }
+
+    // Respaldo: lo más nuevo del catálogo visible.
+    const recientes = await prisma.product.findMany({
+      where: VISIBLE_IN_STORE,
+      include: withImages,
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+    return recientes.map((row) => toProduct(row, blocked.get(row.slug)));
+  },
+);
+
 /** Slugs de todos los productos visibles (para el sitemap). */
 export const getAllProductSlugs = cache(async (): Promise<string[]> => {
   const rows = await prisma.product.findMany({

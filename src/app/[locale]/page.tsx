@@ -44,6 +44,7 @@ import { Testimonials } from "@/components/home/Testimonials";
 import { ReservationCTA } from "@/components/home/ReservationCTA";
 import { getActiveStoreCategories } from "@/lib/storefront-taxonomies";
 import { getHomeTestimonials } from "@/lib/reviews-db";
+import { getFeaturedProducts } from "@/lib/products-db";
 import { getLocale } from "next-intl/server";
 
 export default async function Home() {
@@ -67,16 +68,19 @@ export default async function Home() {
   // portada solo pinta esos (es de cliente y no puede leer la base).
   // Los testimonios son reseñas REALES ya aprobadas; si no hay, la sección
   // de testimonios no se dibuja.
-  const [activeCategories, testimonials] = await Promise.all([
+  // "Lo más nuevo": los destacados del panel, o los más recientes si no hay
+  // ninguno destacado.
+  const [activeCategories, testimonials, featured] = await Promise.all([
     getActiveStoreCategories(),
     getHomeTestimonials(locale),
+    getFeaturedProducts(4),
   ]);
 
   return (
     <>
       <Hero />
       <CategoriesGrid activeCategories={activeCategories} />
-      <FeaturedProducts />
+      <FeaturedProducts products={featured} />
       <BrandStory />
       <Testimonials testimonials={testimonials} />
       <ReservationCTA />
