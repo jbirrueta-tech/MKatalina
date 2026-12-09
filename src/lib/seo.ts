@@ -37,7 +37,7 @@
  * ─── PENDIENTES PARA PRODUCCIÓN ────────────────────────────────────────
  *
  * Cuando llegue el momento de lanzar:
- *   1. Confirmar que mkatalina.mx es el dominio real (comprado y configurado)
+ *   1. HECHO (diciembre 2026): el dominio real es www.mkatalina.com
  *   2. Subir og-default.png al /public/ del proyecto (1200x630)
  *   3. Configurar GOOGLE_SITE_VERIFICATION con el código real de Search Console
  *   4. Confirmar el handle real de Twitter/X si va a tener cuenta
@@ -48,10 +48,21 @@
 /**
  * URL canónica del sitio en producción.
  *
- * Convención: SIN slash al final. Si pones "https://mkatalina.mx/" causarás
- * URLs con doble slash al concatenar paths como "/aretes".
+ * Es el dominio donde de verdad vive la tienda. De aquí salen el canonical
+ * de cada página, las versiones por idioma (hreflang), el og:url, el
+ * sitemap y los datos estructurados: si apunta a otro lado, se le está
+ * diciendo a Google que la versión buena de cada página está en ese otro
+ * sitio, y las páginas reales pueden quedar fuera del índice.
+ *
+ * Diciembre 2026: estaba en "https://mkatalina.mx", un dominio que NO
+ * responde, mientras la tienda se sirve en www.mkatalina.com. Se corrigió.
+ * mkatalina.com (sin www) redirige a www.mkatalina.com, así que el canonical
+ * es la versión con www: debe haber una sola dirección canónica.
+ *
+ * Convención: SIN slash al final. Con "https://…/" quedarían URLs con doble
+ * slash al concatenar rutas como "/aretes".
  */
-export const SITE_URL = "https://mkatalina.mx";
+export const SITE_URL = "https://www.mkatalina.com";
 
 /**
  * Nombre de la marca. Se usa en titles, OG, structured data.
@@ -103,13 +114,10 @@ export const GOOGLE_SITE_VERIFICATION = "";
 /**
  * absoluteUrl — construye una URL absoluta a partir de un path relativo.
  *
- * Sin cambios respecto a la versión anterior. Solo cambia el SITE_URL
- * base que ahora apunta a mkatalina.mx.
- *
  * Ejemplos:
- *   absoluteUrl("/aretes") → "https://mkatalina.mx/aretes"
- *   absoluteUrl("/")       → "https://mkatalina.mx"
- *   absoluteUrl("aretes")  → "https://mkatalina.mx/aretes"
+ *   absoluteUrl("/aretes") → "https://www.mkatalina.com/aretes"
+ *   absoluteUrl("/")       → "https://www.mkatalina.com"
+ *   absoluteUrl("aretes")  → "https://www.mkatalina.com/aretes"
  */
 export function absoluteUrl(path: string): string {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
