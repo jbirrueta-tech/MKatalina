@@ -346,6 +346,7 @@
     }
   },
   "product": {
+    "sku": "SKU: {sku}",
     "badges": {
       "nuevo": "New",
       "oferta": "Sale",

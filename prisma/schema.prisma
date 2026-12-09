@@ -419,6 +419,13 @@ model Product {
   // de consultar, validar y mostrar en el formulario del admin.
   nameEs        String
   nameEn        String
+
+  // SKU (código interno del artículo): exactamente 8 caracteres alfanuméricos
+  // en MAYÚSCULAS (ej. "AR250103"). Opcional (?) para que los productos que ya
+  // existían sigan siendo válidos hasta que se les asigne uno. @unique → dos
+  // productos no pueden compartir SKU (Postgres sí permite varios NULL).
+  sku           String? @unique @db.VarChar(8)
+
   descriptionEs String @db.Text // puede traer \n para separar párrafos
   descriptionEn String @db.Text
 

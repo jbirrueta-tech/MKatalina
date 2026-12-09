@@ -68,6 +68,8 @@ export interface AdminProductRow {
   id: string;
   slug: string;
   nameEs: string;
+  /** SKU de 8 caracteres, o null si aún no tiene. */
+  sku: string | null;
   /** Nombre (en español) de su tipo: "Aretes", "Collares"… */
   typeName: string;
   /** Nombre de su colección, o null si no tiene. */
@@ -91,6 +93,8 @@ export interface AdminProductDetail {
   slug: string;
   nameEs: string;
   nameEn: string;
+  /** SKU de 8 caracteres, o null si aún no tiene. */
+  sku: string | null;
   descriptionEs: string;
   descriptionEn: string;
   /** Tipo elegido ("" si un producto viejo aún no tiene). */
@@ -153,6 +157,25 @@ async function removeStorageFiles(paths: string[]): Promise<void> {
   }
 }
 
+/**
+ * ¿Otro producto ya usa este SKU? Se revisa antes de guardar para mostrar el
+ * error en el campo (más claro que el error de la base por @unique).
+ * `exceptId` = el propio producto al editar (no choca consigo mismo).
+ */
+async function skuTakenError(
+  sku: string | null,
+  exceptId?: string,
+): Promise<FieldErrors | null> {
+  if (!sku) return null;
+  const other = await prisma.product.findFirst({
+    where: { sku, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { nameEs: true },
+  });
+  return other
+    ? { sku: `Ese SKU ya lo usa "${other.nameEs}". Elige otro.` }
+    : null;
+}
+
 /** Columnas ANTIGUAS que todavía lee la tienda (ver la cabecera). */
 interface LegacyColumns {
   category: string;
@@ -209,6 +232,7 @@ function toProductColumns(data: ProductData, legacy: LegacyColumns) {
   return {
     nameEs: data.nameEs,
     nameEn: data.nameEn,
+    sku: data.sku,
     descriptionEs: data.descriptionEs,
     descriptionEn: data.descriptionEn,
     typeId: data.typeId,
@@ -269,6 +293,7 @@ export async function getAdminProducts(): Promise<AdminProductRow[]> {
     id: p.id,
     slug: p.slug,
     nameEs: p.nameEs,
+    sku: p.sku,
     // Productos viejos sin tipo todavía: se muestra la categoría antigua.
     typeName: p.type?.nameEs ?? p.category,
     collectionName: p.collection?.nameEs ?? null,
@@ -305,6 +330,7 @@ export async function getAdminProduct(
     slug: p.slug,
     nameEs: p.nameEs,
     nameEn: p.nameEn,
+    sku: p.sku,
     descriptionEs: p.descriptionEs,
     descriptionEn: p.descriptionEn,
     typeId: p.typeId ?? "",
@@ -355,6 +381,9 @@ export async function createProduct(input: unknown): Promise<SaveProductResult> 
     };
   }
 
+  const skuError = await skuTakenError(data.sku);
+  if (skuError) return { ok: false, fieldErrors: skuError };
+
   const classification = await resolveClassification(data);
   if (!classification.ok) return { ok: false, fieldErrors: classification.fieldErrors };
 
@@ -401,6 +430,9 @@ export async function updateProduct(
   });
   if (!parsed.ok) return { ok: false, fieldErrors: parsed.fieldErrors };
   const data = parsed.data;
+
+  const skuError = await skuTakenError(data.sku, id);
+  if (skuError) return { ok: false, fieldErrors: skuError };
 
   const classification = await resolveClassification(data);
   if (!classification.ok) return { ok: false, fieldErrors: classification.fieldErrors };

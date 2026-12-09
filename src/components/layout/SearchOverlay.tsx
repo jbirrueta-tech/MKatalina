@@ -121,7 +121,7 @@ export function SearchOverlay({ open, onClose }: SearchOverlayProps) {
     if (tokens.length === 0) return [];
     return products.filter((product) => {
       const haystack = normalize(
-        `${product.name.es} ${product.name.en} ${product.category} ${product.material} ${product.color}`,
+        `${product.name.es} ${product.name.en} ${product.category} ${product.material} ${product.color} ${product.sku ?? ""}`,
       );
       return tokens.every((token) => haystack.includes(token));
     });
@@ -233,9 +233,17 @@ export function SearchOverlay({ open, onClose }: SearchOverlayProps) {
                             </p>
                           </div>
 
-                          <p className="text-sm font-medium tabular-nums whitespace-nowrap">
-                            {formatPrice(product.price)}
-                          </p>
+                          <div className="text-right">
+                            <p className="text-sm font-medium tabular-nums whitespace-nowrap">
+                              {formatPrice(product.price)}
+                            </p>
+                            {/* SKU debajo del precio, misma tipografía que el tipo */}
+                            {product.sku && (
+                              <p className="text-xs text-muted-foreground whitespace-nowrap">
+                                SKU: {product.sku}
+                              </p>
+                            )}
+                          </div>
                         </Link>
                       </li>
                     );

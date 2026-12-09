@@ -101,7 +101,7 @@ export function AdminProductsTable({
         return false;
       if (visibility === "visibles" && !p.isActive) return false;
       if (visibility === "ocultos" && p.isActive) return false;
-      if (q && !normalize(`${p.nameEs} ${p.slug}`).includes(q)) return false;
+      if (q && !normalize(`${p.nameEs} ${p.slug} ${p.sku ?? ""}`).includes(q)) return false;
       return true;
     });
   }, [products, query, typeFilter, collectionFilter, visibility]);
@@ -200,7 +200,7 @@ export function AdminProductsTable({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar por nombre o slug…"
+          placeholder="Buscar por nombre, slug o SKU…"
           className="h-10 flex-1 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:border-ring"
         />
         <select
@@ -316,6 +316,10 @@ export function AdminProductsTable({
                         <div className="text-xs text-muted-foreground line-through">
                           {formatPrice(row.originalPrice)}
                         </div>
+                      )}
+                      {/* SKU debajo del precio (misma letra que la colección) */}
+                      {row.sku && (
+                        <div className="text-xs text-muted-foreground">SKU: {row.sku}</div>
                       )}
                     </td>
 

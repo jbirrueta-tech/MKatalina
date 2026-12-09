@@ -93,6 +93,7 @@ interface FormValues {
   slug: string;
   nameEs: string;
   nameEn: string;
+  sku: string; // "" = sin SKU
   descriptionEs: string;
   descriptionEn: string;
   typeId: string; // "" = sin elegir
@@ -124,6 +125,7 @@ function initialValues(product?: AdminProductDetail): FormValues {
       slug: "",
       nameEs: "",
       nameEn: "",
+      sku: "",
       descriptionEs: "",
       descriptionEn: "",
       typeId: "",
@@ -149,6 +151,7 @@ function initialValues(product?: AdminProductDetail): FormValues {
     slug: product.slug,
     nameEs: product.nameEs,
     nameEn: product.nameEn,
+    sku: product.sku ?? "",
     descriptionEs: product.descriptionEs,
     descriptionEn: product.descriptionEn,
     typeId: product.typeId,
@@ -371,16 +374,38 @@ export function ProductForm({
       {/* ── Información básica ── */}
       <Section title="Información básica">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nombre en español" error={errors.nameEs}>
-            <input
-              type="text"
-              value={values.nameEs}
-              onChange={(e) => set("nameEs", e.target.value)}
-              maxLength={120}
-              placeholder="Aretes Luna"
-              className={inputClass(errors.nameEs)}
-            />
-          </Field>
+          {/* Columna izquierda: nombre en español y, debajo, el SKU */}
+          <div className="space-y-4">
+            <Field label="Nombre en español" error={errors.nameEs}>
+              <input
+                type="text"
+                value={values.nameEs}
+                onChange={(e) => set("nameEs", e.target.value)}
+                maxLength={120}
+                placeholder="Aretes Luna"
+                className={inputClass(errors.nameEs)}
+              />
+            </Field>
+            <Field
+              label="SKU"
+              error={errors.sku}
+              hint="Opcional. 8 caracteres alfanuméricos (letras y números). Se guarda en mayúsculas."
+            >
+              <input
+                type="text"
+                value={values.sku}
+                // Solo letras y números, en mayúsculas, máximo 8.
+                onChange={(e) =>
+                  set("sku", e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 8))
+                }
+                maxLength={8}
+                placeholder="AR250103"
+                autoComplete="off"
+                spellCheck={false}
+                className={cn(inputClass(errors.sku), "font-mono uppercase tracking-widest")}
+              />
+            </Field>
+          </div>
           <Field label="Nombre en inglés" error={errors.nameEn}>
             <input
               type="text"

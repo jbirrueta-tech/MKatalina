@@ -70,6 +70,7 @@ interface DbProductRow {
   slug: string;
   nameEs: string;
   nameEn: string;
+  sku: string | null;
   descriptionEs: string;
   descriptionEn: string;
   category: string;
@@ -117,6 +118,7 @@ function toProduct(row: DbProductRow, blocked: number = 0): Product {
     id: row.id,
     slug: row.slug,
     name: { es: row.nameEs, en: row.nameEn },
+    sku: row.sku ?? undefined,
     // category/material/color se guardan como texto y se validan al crear o
     // editar desde el panel; aquí los tratamos como las listas tipadas.
     category: row.category as ProductCategory,

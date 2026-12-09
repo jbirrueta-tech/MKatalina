@@ -164,6 +164,12 @@ export interface Product {
    */
   category: ProductCategory;
 
+  /**
+   * SKU del artículo (8 caracteres alfanuméricos), o undefined si aún no
+   * tiene. Se muestra debajo del precio como "SKU: AR250103".
+   */
+  sku?: string;
+
   price: number;
   originalPrice?: number;
   images: ProductImage[];
