@@ -101,9 +101,15 @@ export function ReviewForm({ productName, onSubmit }: ReviewFormProps) {
       setTitle("");
       setComment("");
       setErrors({});
-    } catch {
+    } catch (error) {
+      // El servidor puede explicar exactamente qué pasó ("ya enviaste una
+      // reseña", "solo quienes compraron..."): se muestra ese mensaje en
+      // lugar de uno genérico.
       toast.error(t("toast.errorTitle"), {
-        description: t("toast.errorDescription"),
+        description:
+          error instanceof Error && error.message
+            ? error.message
+            : t("toast.errorDescription"),
       });
     } finally {
       setIsSubmitting(false);

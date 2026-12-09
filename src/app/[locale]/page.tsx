@@ -43,6 +43,8 @@ import { BrandStory } from "@/components/home/BrandStory";
 import { Testimonials } from "@/components/home/Testimonials";
 import { ReservationCTA } from "@/components/home/ReservationCTA";
 import { getActiveStoreCategories } from "@/lib/storefront-taxonomies";
+import { getHomeTestimonials } from "@/lib/reviews-db";
+import { getLocale } from "next-intl/server";
 
 export default async function Home() {
   /**
@@ -59,9 +61,16 @@ export default async function Home() {
    * envolvente porque NO necesitamos un wrapper DOM extra. Las secciones
    * ya son <section> semánticas, no requieren un padre adicional.
    */
+  const locale = await getLocale();
+
   // Los tipos activados en /admin/catalogo/tipos: la cuadrícula de la
   // portada solo pinta esos (es de cliente y no puede leer la base).
-  const activeCategories = await getActiveStoreCategories();
+  // Los testimonios son reseñas REALES ya aprobadas; si no hay, la sección
+  // de testimonios no se dibuja.
+  const [activeCategories, testimonials] = await Promise.all([
+    getActiveStoreCategories(),
+    getHomeTestimonials(locale),
+  ]);
 
   return (
     <>
@@ -69,7 +78,7 @@ export default async function Home() {
       <CategoriesGrid activeCategories={activeCategories} />
       <FeaturedProducts />
       <BrandStory />
-      <Testimonials />
+      <Testimonials testimonials={testimonials} />
       <ReservationCTA />
     </>
   );

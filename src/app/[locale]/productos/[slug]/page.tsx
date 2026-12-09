@@ -25,11 +25,14 @@
  *   3. Los relacionados vienen de getRelatedProducts() (misma categoría, sin
  *      el actual, solo visibles).
  *
- *   4. RESEÑAS: la sección de reseñas sigue usando los datos de muestra de
- *      src/data/reviews.ts (pasarlas a la base es un paso aparte). Para que
- *      las estrellitas de arriba (ProductInfo) coincidan SIEMPRE con la
- *      sección de abajo, averageRating y reviewCount se calculan con esas
- *      mismas reseñas, y no con la tabla `reviews` (hoy vacía).
+ *   4. RESEÑAS: salen de la tabla `reviews` y SOLO las aprobadas en
+ *      /admin/resenas (src/lib/reviews-db.ts). Antes se mostraban 16
+ *      reseñas de muestra escritas en el código, con nombres y textos
+ *      inventados; eso se eliminó.
+ *      Las estrellitas de arriba (ProductInfo) se calculan con las mismas
+ *      reseñas publicadas que se listan abajo, así que siempre coinciden.
+ *      getReviewPermission dice si quien está viendo la ficha puede
+ *      escribir una: solo si compró esta pieza y ya la recibió.
  *
  * generateMetadata y getProductDetail se llaman con el mismo slug en la misma
  * petición; gracias a cache() de React la base se consulta una sola vez.
@@ -53,9 +56,10 @@ import { RelatedProducts } from "@/components/shop/RelatedProducts";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getProductDetail, getRelatedProducts } from "@/lib/products-db";
 import {
-  getReviewsByProduct,
-  calculateReviewStats,
-} from "@/data/reviews";
+  getApprovedReviews,
+  getReviewStats,
+  getReviewPermission,
+} from "@/lib/reviews-db";
 import { formatPrice } from "@/lib/format";
 import { absoluteUrl, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { productSchema, breadcrumbSchema } from "@/lib/jsonld";
@@ -224,24 +228,22 @@ export default async function ProductDetailPage({ params }: PageProps) {
   const locale = (await getLocale()) as Locale;
 
   /**
-   * Reseñas (datos de muestra, ver punto 4 de la cabecera). Se cargan en el
-   * servidor para que vayan en el HTML inicial (mejor SEO y carga inmediata).
+   * Reseñas publicadas y permiso de quien está viendo la ficha. Se leen en
+   * el servidor para que vayan en el HTML inicial (mejor SEO y carga
+   * inmediata). Las tres consultas no dependen entre sí.
    */
-  const initialReviews = getReviewsByProduct(productFromDb.slug);
-  const initialStats = calculateReviewStats(productFromDb.slug);
+  const [initialReviews, initialStats, reviewPermission] = await Promise.all([
+    getApprovedReviews(productFromDb.slug),
+    getReviewStats(productFromDb.slug),
+    getReviewPermission(productFromDb.slug),
+  ]);
 
-  // Estrellitas de arriba = las mismas reseñas que se muestran abajo.
-  const reviewCount = initialReviews.length;
-  const averageRating =
-    reviewCount > 0
-      ? Math.round(
-          (initialReviews.reduce((sum, review) => sum + review.rating, 0) /
-            reviewCount) *
-            10,
-        ) / 10
-      : 0;
-
-  const product = { ...productFromDb, averageRating, reviewCount };
+  // Estrellitas de arriba = las mismas reseñas publicadas que se listan abajo.
+  const product = {
+    ...productFromDb,
+    averageRating: initialStats.averageRating,
+    reviewCount: initialStats.totalReviews,
+  };
 
   // Datos pre-resueltos para metadata y datos estructurados.
   const productName = getLocalized(product.name, locale);
@@ -323,6 +325,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         productName={productName}
         initialReviews={initialReviews}
         initialStats={initialStats}
+        permission={reviewPermission}
       />
 
       {related.length > 0 && <RelatedProducts products={related} />}
