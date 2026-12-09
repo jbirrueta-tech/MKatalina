@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { aboutContent } from "@/data/static-content";
 import { getLocalized, getLocalizedArray } from "@/lib/i18n-helpers";
 import type { Locale } from "@/i18n/routing";
+import { resolveStoreCategoryHref } from "@/lib/storefront-taxonomies";
 
 /**
  * Mapping de nombres de iconos a componentes reales.
@@ -114,7 +115,9 @@ export default async function AboutPage() {
     title: getLocalized(aboutContent.cta.title, locale),
     description: getLocalized(aboutContent.cta.description, locale),
     buttonText: getLocalized(aboutContent.cta.buttonText, locale),
-    buttonHref: aboutContent.cta.buttonHref,
+    // El botón apunta a la página de un tipo (/aretes). Si ese tipo está
+    // desactivado, el enlace se corrige solo para no mandar a un 404.
+    buttonHref: await resolveStoreCategoryHref(aboutContent.cta.buttonHref),
   };
 
   return (

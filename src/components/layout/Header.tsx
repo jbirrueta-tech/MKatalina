@@ -32,20 +32,32 @@ import { SearchOverlay } from "@/components/layout/SearchOverlay";
 import { Button } from "@/components/ui/button";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { cn } from "@/lib/utils";
+import type { ProductCategory } from "@/types/product";
 
 interface NavCategoryData {
+  /** Enum de la sección; es la clave con la que llega el estado de la base. */
+  id: ProductCategory;
   labelKey: "earrings" | "necklaces" | "bracelets" | "chokers";
   href: string;
 }
 
 const navCategoriesData: NavCategoryData[] = [
-  { labelKey: "earrings", href: "/aretes" },
-  { labelKey: "necklaces", href: "/collares" },
-  { labelKey: "bracelets", href: "/pulseras" },
-  { labelKey: "chokers", href: "/gargantillas" },
+  { id: "Aretes", labelKey: "earrings", href: "/aretes" },
+  { id: "Collares", labelKey: "necklaces", href: "/collares" },
+  { id: "Pulseras", labelKey: "bracelets", href: "/pulseras" },
+  { id: "Gargantillas", labelKey: "chokers", href: "/gargantillas" },
 ];
 
-export function Header() {
+/**
+ * activeCategories — qué secciones mostrar, y en qué orden, según la columna
+ * "En la tienda" y el orden de /admin/catalogo/tipos. La lee el layout (que
+ * sí puede consultar la base) y la pasa como prop: este componente es de
+ * cliente y no tiene acceso a Prisma.
+ *
+ * Si no llega la prop se muestran todas, para que el Header nunca aparezca
+ * sin menú si alguien lo usa sin pasarla.
+ */
+export function Header({ activeCategories }: { activeCategories?: ProductCategory[] }) {
   const tNav = useTranslations("nav");
   const tHeader = useTranslations("header");
 
@@ -94,12 +106,19 @@ export function Header() {
     : "/wishlist";
 
   const translatedCategories = useMemo(() => {
-    return navCategoriesData.map((cat) => ({
+    // Sin prop → todas. Con prop → solo las activas, en el orden del panel.
+    const visibles = activeCategories
+      ? activeCategories
+          .map((id) => navCategoriesData.find((cat) => cat.id === id))
+          .filter((cat): cat is NavCategoryData => cat !== undefined)
+      : navCategoriesData;
+
+    return visibles.map((cat) => ({
       labelKey: cat.labelKey,
       label: tNav(cat.labelKey),
       href: cat.href,
     }));
-  }, [tNav]);
+  }, [tNav, activeCategories]);
 
   return (
     <>

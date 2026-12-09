@@ -22,6 +22,11 @@ import { Link } from "@/i18n/navigation";
 import { Container } from "@/components/layout/Container";
 import { Logo } from "@/components/layout/Logo";
 import { NewsletterForm } from "@/components/layout/NewsletterForm";
+import {
+  getActiveStoreCategories,
+  STORE_CATEGORY_HREF,
+  STORE_CATEGORY_NAV_KEY,
+} from "@/lib/storefront-taxonomies";
 import { cn } from "@/lib/utils";
 
 interface FooterColumn {
@@ -32,16 +37,13 @@ interface FooterColumn {
   }>;
 }
 
-const footerColumns: FooterColumn[] = [
-  {
-    titleKey: "shop",
-    links: [
-      { labelKey: "earrings", href: "/aretes" },
-      { labelKey: "necklaces", href: "/collares" },
-      { labelKey: "bracelets", href: "/pulseras" },
-      { labelKey: "chokers", href: "/gargantillas" },
-    ],
-  },
+/**
+ * Columnas fijas del pie. La columna "Tienda" ya NO está aquí: sus links
+ * dependen de qué tipos tenga activados el panel, así que se arman en el
+ * render (buildFooterColumns) leyendo la base. Un tipo desactivado no debe
+ * seguir enlazado desde el pie.
+ */
+const staticFooterColumns: FooterColumn[] = [
   {
     titleKey: "support",
     links: [
@@ -59,6 +61,26 @@ const footerColumns: FooterColumn[] = [
     ],
   },
 ];
+
+/**
+ * Columna "Tienda" (solo tipos activos, en el orden del panel) + las fijas.
+ * Si no queda ningún tipo activo, la columna no se dibuja.
+ */
+async function buildFooterColumns(): Promise<FooterColumn[]> {
+  const activeCategories = await getActiveStoreCategories();
+
+  const shopColumn: FooterColumn = {
+    titleKey: "shop",
+    links: activeCategories.map((category) => ({
+      labelKey: STORE_CATEGORY_NAV_KEY[category],
+      href: STORE_CATEGORY_HREF[category],
+    })),
+  };
+
+  return shopColumn.links.length > 0
+    ? [shopColumn, ...staticFooterColumns]
+    : staticFooterColumns;
+}
 
 function InstagramIcon({ className }: { className?: string }) {
   return (
@@ -111,6 +133,9 @@ export async function Footer() {
   const tSections = await getTranslations("footer.sections");
 
   const currentYear = new Date().getFullYear();
+
+  // Columnas con la "Tienda" armada según los tipos activos del panel.
+  const footerColumns = await buildFooterColumns();
 
   return (
     <footer className="bg-primary text-primary-foreground mt-24">

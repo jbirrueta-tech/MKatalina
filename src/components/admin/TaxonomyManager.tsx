@@ -9,6 +9,10 @@
  *
  *   - CREAR ("+ Nuevo …") y EDITAR: abre TaxonomyForm.tsx arriba de la lista.
  *   - ORDENAR con ↑ / ↓: es el orden del menú, la portada y los filtros.
+ *   - ACTIVAR / DESACTIVAR (solo tipos y colecciones): desactivar esconde el
+ *     elemento de la tienda junto con sus productos, SIN borrar nada, y se
+ *     puede volver a activar. Es la salida para un tipo en uso, que justamente
+ *     no se puede borrar.
  *   - BORRAR, con confirmación y la regla de protección del servidor:
  *       · tipo, color o material en uso → no se borra (el aviso dice cuántos
  *         productos lo usan);
@@ -25,7 +29,11 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { deleteTaxonomyItem, moveTaxonomyItem } from "@/actions/admin-taxonomies";
+import {
+  deleteTaxonomyItem,
+  moveTaxonomyItem,
+  setTaxonomyActive,
+} from "@/actions/admin-taxonomies";
 import {
   TAXONOMY_CONFIG,
   swatchBackground,
@@ -76,6 +84,35 @@ export function TaxonomyManager({
       return;
     }
     setItems(res.items);
+  };
+
+  /**
+   * Interruptor de la tienda. Se llama al servidor primero y solo se cambia
+   * la fila en pantalla si allá se guardó: así nunca se ve "Oculto" en el
+   * panel mientras la tienda lo sigue mostrando.
+   */
+  const handleToggleActive = async (item: TaxonomyItem) => {
+    const activar = !item.isActive;
+    setBusyId(item.id);
+    const res = await setTaxonomyActive(kind, item.id, activar);
+    setBusyId(null);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    setItems((rows) => rows.map((r) => (r.id === res.item.id ? res.item : r)));
+    // Si el formulario tiene abierto este mismo elemento, se refresca para
+    // que no quede con el estado viejo.
+    if (editing.mode === "edit" && editing.item.id === item.id) {
+      setEditing({ mode: "edit", item: res.item });
+    }
+    toast.success(
+      activar
+        ? `"${item.nameEs}" vuelve a verse en la tienda.`
+        : `"${item.nameEs}" quedó oculto en la tienda${
+            item.productCount > 0 ? `, junto con sus ${item.productCount} producto(s)` : ""
+          }.`,
+    );
   };
 
   const handleDelete = async (item: TaxonomyItem) => {
@@ -147,6 +184,9 @@ export function TaxonomyManager({
                 <th className="py-3 pr-4 font-medium">Nombre</th>
                 <th className="py-3 pr-4 font-medium">Slug</th>
                 <th className="py-3 pr-4 font-medium text-right">Productos</th>
+                {config.canDeactivate && (
+                  <th className="py-3 pr-4 font-medium">En la tienda</th>
+                )}
                 <th className="py-3 font-medium text-right">Acciones</th>
               </tr>
             </thead>
@@ -154,7 +194,15 @@ export function TaxonomyManager({
               {items.map((item, index) => {
                 const busy = busyId === item.id;
                 return (
-                  <tr key={item.id} className="border-b border-border/60 hover:bg-muted/40">
+                  <tr
+                    key={item.id}
+                    className={cn(
+                      "border-b border-border/60 hover:bg-muted/40",
+                      // Oculto en la tienda: la fila se ve apagada, pero sigue
+                      // siendo editable (no es un borrado).
+                      !item.isActive && "bg-muted/20 text-muted-foreground",
+                    )}
+                  >
                     {/* Subir / bajar */}
                     <td className="py-3 pr-4">
                       <div className="flex gap-1">
@@ -214,6 +262,44 @@ export function TaxonomyManager({
                     </td>
 
                     <td className="py-3 pr-4 text-right tabular-nums">{item.productCount}</td>
+
+                    {/* Estado en la tienda + interruptor */}
+                    {config.canDeactivate && (
+                      <td className="py-3 pr-4 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs",
+                              item.isActive
+                                ? "bg-emerald-500/10 text-emerald-700"
+                                : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "h-1.5 w-1.5 rounded-full",
+                                item.isActive ? "bg-emerald-600" : "bg-muted-foreground/60",
+                              )}
+                            />
+                            {item.isActive ? "Visible" : "Oculto"}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleToggleActive(item)}
+                            title={
+                              item.isActive
+                                ? `Esconder ${item.nameEs} y sus productos de la tienda`
+                                : `Volver a mostrar ${item.nameEs} en la tienda`
+                            }
+                            className="h-8 px-3 rounded-md border border-border text-xs hover:bg-muted disabled:opacity-50"
+                          >
+                            {item.isActive ? "Desactivar" : "Activar"}
+                          </button>
+                        </span>
+                      </td>
+                    )}
 
                     {/* Editar / Borrar (con confirmación) */}
                     <td className="py-3 text-right whitespace-nowrap">

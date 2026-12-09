@@ -33,6 +33,10 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  VISIBLE_PRODUCT_WHERE,
+  visibleProductSql,
+} from "@/lib/product-visibility";
 
 /** Cliente de base dentro de una transacción (o el normal, para lecturas). */
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -87,10 +91,14 @@ export async function lockProduct(
   // Consulta parametrizada: ${slug} viaja como parámetro, no se pega al SQL
   // (sin riesgo de inyección). Los nombres en camelCase van entre comillas
   // porque así se crearon las columnas.
+  // La condición de visibilidad es la MISMA que usa la tienda
+  // (src/lib/product-visibility.ts): si el tipo o la colección del producto
+  // se desactivaron, aquí tampoco se puede cobrar. Así nadie termina pagando
+  // una pieza que ya no está a la venta porque la dejó en el carrito antes.
   const rows = await tx.$queryRaw<LockedProduct[]>`
     SELECT "id", "slug", "price", "originalPrice", "stock"
     FROM "products"
-    WHERE "slug" = ${slug} AND "isActive" = true
+    WHERE "slug" = ${slug} AND ${visibleProductSql()}
     FOR UPDATE
   `;
   return rows[0] ?? null;
@@ -131,7 +139,7 @@ export async function findUnavailableItems(
   items: { slug: string; quantity: number }[],
 ): Promise<string[]> {
   const products = await prisma.product.findMany({
-    where: { slug: { in: items.map((i) => i.slug) }, isActive: true },
+    where: { slug: { in: items.map((i) => i.slug) }, ...VISIBLE_PRODUCT_WHERE },
     select: { slug: true, stock: true },
   });
   const stockBySlug = new Map(products.map((p) => [p.slug, p.stock]));

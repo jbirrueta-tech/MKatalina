@@ -50,7 +50,8 @@
  *  CAMBIOS DE LA ETAPA 3C:
  *    - Precios desde la BASE (antes productsData): lo que se cobra es el
  *      precio vigente del producto, nunca lo que diga el navegador.
- *    - Solo productos VISIBLES (isActive) y con piezas DISPONIBLES
+ *    - Solo productos VISIBLES (el producto, su tipo y su colección activos;
+ *      ver src/lib/product-visibility.ts) y con piezas DISPONIBLES
  *      (stock − apartados activos, ver src/lib/inventory.ts).
  *    - NUEVO ORDEN AL COBRAR, para no cobrar nunca algo que no se puede
  *      entregar ni dejar cobros sin registro:
@@ -78,6 +79,7 @@
 
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { VISIBLE_PRODUCT_WHERE } from "@/lib/product-visibility";
 import { getOptionalUser } from "@/lib/auth";
 import { Prisma } from "@prisma/client";
 import type { CheckoutFormData } from "@/types/checkout";
@@ -194,7 +196,7 @@ export async function createPaypalOrder(input: CreateOrderInput): Promise<{
 
     // Total con precios vigentes de la base.
     const products = await prisma.product.findMany({
-      where: { slug: { in: items.map((i) => i.slug) }, isActive: true },
+      where: { slug: { in: items.map((i) => i.slug) }, ...VISIBLE_PRODUCT_WHERE },
       select: { slug: true, price: true },
     });
     const priceBySlug = new Map(products.map((p) => [p.slug, p.price]));
@@ -395,7 +397,7 @@ export async function createPaypalReservationOrder(input: {
     if (!user) return { paypalOrderId: null, error: "notAuthenticated" };
 
     const product = await prisma.product.findFirst({
-      where: { slug: input.slug, isActive: true },
+      where: { slug: input.slug, ...VISIBLE_PRODUCT_WHERE },
       select: { price: true, stock: true },
     });
     if (!product) return { paypalOrderId: null, error: "unavailable" };

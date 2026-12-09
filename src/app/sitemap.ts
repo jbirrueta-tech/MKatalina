@@ -22,6 +22,10 @@
 
 import type { MetadataRoute } from "next";
 import { getAllProductSlugs } from "@/lib/products-db";
+import {
+  getActiveStoreCategories,
+  STORE_CATEGORY_HREF,
+} from "@/lib/storefront-taxonomies";
 import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/seo";
 
@@ -77,8 +81,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   }));
 
-  /* ─── CATEGORÍAS de productos ─── */
-  const categoryPaths = ["/aretes", "/collares", "/pulseras", "/gargantillas"];
+  /* ─── CATEGORÍAS de productos (solo las activas) ───
+   * Un tipo desactivado desde /admin/catalogo/tipos responde 404, así que no
+   * debe anunciarse en el sitemap: se le pediría a Google una página que ya
+   * no existe. Vuelve solo al reactivar el tipo.
+   */
+  const categoryPaths = (await getActiveStoreCategories()).map(
+    (category) => STORE_CATEGORY_HREF[category],
+  );
   const categoryEntries = categoryPaths.flatMap((path) =>
     generateEntriesForPath(path, { priority: 0.9, changeFrequency: "daily" }),
   );

@@ -47,6 +47,12 @@ export function isTaxonomyKind(value: string): value is TaxonomyKind {
  *   hasDescription    : texto largo para su página.
  *   hasImage          : foto para portada, menú y página.
  *   hasHex            : muestra de color (solo colores).
+ *   canDeactivate     : se puede activar/desactivar desde la lista. Solo los
+ *                       catálogos que la tienda MUESTRA (tipos y colecciones):
+ *                       desactivarlos esconde el elemento y sus productos.
+ *                       Colores y materiales son solo filtros internos: no
+ *                       tienen interruptor (para quitarlos se desmarcan en el
+ *                       producto o se borran).
  *   urlPrefix         : cómo queda la dirección pública con el slug.
  *   intro             : explicación que se muestra arriba de la lista.
  */
@@ -60,6 +66,7 @@ export const TAXONOMY_CONFIG: Record<
     hasDescription: boolean;
     hasImage: boolean;
     hasHex: boolean;
+    canDeactivate: boolean;
     urlPrefix: string;
     intro: string;
   }
@@ -72,9 +79,10 @@ export const TAXONOMY_CONFIG: Record<
     hasDescription: true,
     hasImage: true,
     hasHex: false,
+    canDeactivate: true,
     urlPrefix: "/",
     intro:
-      "Aretes, collares, pulseras… Cada tipo tiene su propia página en la tienda, aparece en el menú y en la portada (en este orden). Cada producto pertenece a un tipo.",
+      "Aretes, collares, pulseras… Cada tipo tiene su propia página en la tienda, aparece en el menú y en la portada (en este orden). Cada producto pertenece a un tipo. Desactivar un tipo lo esconde de la tienda junto con sus productos, sin borrar nada: se puede volver a activar cuando quieras.",
   },
   colecciones: {
     singular: "colección",
@@ -84,9 +92,10 @@ export const TAXONOMY_CONFIG: Record<
     hasDescription: true,
     hasImage: true,
     hasHex: false,
+    canDeactivate: true,
     urlPrefix: "/colecciones/",
     intro:
-      "Primavera, Verano, Navidad… Agrupan productos de distintos tipos. Cada colección tiene su página y sirve de filtro en el catálogo. Un producto puede no tener colección.",
+      "Primavera, Verano, Navidad… Agrupan productos de distintos tipos. Cada colección tiene su página y sirve de filtro en el catálogo. Un producto puede no tener colección. Desactivar una colección esconde de la tienda los productos que la tengan asignada, aunque su tipo siga activo; es reversible.",
   },
   colores: {
     singular: "color",
@@ -96,6 +105,7 @@ export const TAXONOMY_CONFIG: Record<
     hasDescription: false,
     hasImage: false,
     hasHex: true,
+    canDeactivate: false,
     urlPrefix: "?color=",
     intro:
       "Colores que se pueden marcar en cada producto (uno o varios). Aparecen en la ficha del producto y en el filtro de color, en este orden.",
@@ -108,6 +118,7 @@ export const TAXONOMY_CONFIG: Record<
     hasDescription: false,
     hasImage: false,
     hasHex: false,
+    canDeactivate: false,
     urlPrefix: "?material=",
     intro:
       "Materiales que se pueden marcar en cada producto (uno o varios). Aparecen en la ficha del producto y en el filtro de material, en este orden.",
@@ -291,6 +302,11 @@ export interface TaxonomyItem {
   image: { url: string; storagePath: string | null } | null;
   hex: string | null;
   position: number;
+  /**
+   * false = oculto en la tienda (solo tipos y colecciones; ver
+   * canDeactivate). Los catálogos sin interruptor siempre llegan como true.
+   */
+  isActive: boolean;
   /** Cuántos productos (visibles u ocultos) lo usan. */
   productCount: number;
 }
@@ -301,6 +317,12 @@ export interface TaxonomyOption {
   nameEs: string;
   /** Solo colores: muestra (#RRGGBB) o null = multicolor. */
   hex?: string | null;
+  /**
+   * Solo tipos y colecciones: false = está desactivado. El formulario de
+   * producto lo marca como "oculto en la tienda" para que nadie asigne un
+   * producto a un tipo apagado sin darse cuenta (ese producto no se vería).
+   */
+  isActive?: boolean;
 }
 
 /** Las cuatro listas que necesita el formulario de producto. */

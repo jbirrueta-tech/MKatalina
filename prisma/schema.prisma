@@ -569,6 +569,13 @@ model ProductType {
 
   position Int @default(0)
 
+  // false = el tipo queda OCULTO en la tienda: no aparece en el menú, la
+  // portada, el pie ni el sitemap, su página responde 404 y sus productos
+  // desaparecen del catálogo. No es un borrado: el tipo y sus productos
+  // siguen en la base y vuelven completos al reactivarlo. Se usa para retirar
+  // una línea temporalmente (ej. temporada que se agotó) sin perder nada.
+  isActive Boolean @default(true)
+
   products Product[]
 
   createdAt DateTime @default(now())
@@ -592,6 +599,11 @@ model Collection {
   imageStoragePath String?
 
   position Int @default(0)
+
+  // false = la colección queda OCULTA en la tienda, igual que en los tipos:
+  // sus productos desaparecen del catálogo aunque su tipo esté activo.
+  // Reversible: al reactivarla todo vuelve tal como estaba.
+  isActive Boolean @default(true)
 
   products Product[]
 
