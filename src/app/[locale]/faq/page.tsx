@@ -34,7 +34,8 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { faqContent } from "@/data/static-content";
 import { faqPageSchema } from "@/lib/jsonld";
 import { getLocalized } from "@/lib/i18n-helpers";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
+import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
@@ -42,6 +43,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: getLocalized(faqContent.hero.title, locale),
     description: getLocalized(faqContent.hero.subtitle, locale),
+    // Su propia dirección canónica y sus versiones por idioma (antes
+    // heredaba las de la portada; ver localizedAlternates).
+    alternates: localizedAlternates(
+      locale,
+      "/faq",
+      routing.locales,
+      routing.defaultLocale,
+    ),
   };
 }
 

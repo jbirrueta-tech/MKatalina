@@ -42,7 +42,14 @@ import { CategoryPage } from "@/components/shop/CategoryPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getProductsByTypeSlug } from "@/lib/products-db";
 import { getStoreType } from "@/lib/storefront-taxonomies";
-import { absoluteUrl, SITE_NAME, SITE_URL, SITE_DESCRIPTION } from "@/lib/seo";
+import {
+  absoluteUrl,
+  localizedAlternates,
+  SITE_NAME,
+  SITE_URL,
+  SITE_DESCRIPTION,
+} from "@/lib/seo";
+import { routing } from "@/i18n/routing";
 import { breadcrumbSchema, itemListSchema } from "@/lib/jsonld";
 
 export const dynamic = "force-dynamic";
@@ -66,14 +73,19 @@ export async function generateMetadata({
   return {
     title: type.name,
     description: metaDescription,
-    alternates: {
-      canonical: absoluteUrl(type.href),
-    },
+    // El canonical lleva el idioma (/es/aretes): sin él apunta a una
+    // dirección que redirige, y el canonical debe ser la final.
+    alternates: localizedAlternates(
+      locale,
+      type.href,
+      routing.locales,
+      routing.defaultLocale,
+    ),
     openGraph: {
       // SITE_NAME viene de lib/seo.ts: el nombre de marca vive en un solo lugar.
       title: `${type.name} · ${SITE_NAME}`,
       description: metaDescription,
-      url: absoluteUrl(type.href),
+      url: absoluteUrl(`/${locale}${type.href}`),
       // La foto del tipo, si tiene, para cuando se comparta el enlace.
       ...(type.imageUrl ? { images: [{ url: absoluteUrl(type.imageUrl) }] } : {}),
     },
