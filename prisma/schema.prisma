@@ -335,16 +335,28 @@ model Review {
   profileId String  @db.Uuid
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
-  productSlug String // producto reseñado (referencia al catálogo en código)
+  productSlug String // producto reseñado (slug de la tabla products)
   rating      Int // calificación 1..5 (validamos el rango en el servidor)
   title       String?
   body        String
+
+  // MODERACIÓN. Una reseña nace SIN aprobar y no se ve en la tienda hasta
+  // que un admin la apruebe en /admin/resenas. No se borra al rechazarla:
+  // vuelve a isApproved = false, así que se puede volver a publicar.
+  //
+  // Solo puede escribir reseñas quien COMPRÓ y YA RECIBIÓ la pieza (ver
+  // src/lib/reviews-db.ts). Por eso toda reseña guardada es una compra
+  // verificada: no hace falta una columna para marcarlo.
+  isApproved Boolean   @default(false)
+  approvedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([profileId, productSlug]) // una reseña por persona y producto
-  @@index([productSlug]) // para listar reseñas de un producto rápido
+  @@index([productSlug]) // compatibilidad: índice original de la tabla
+  @@index([productSlug, isApproved]) // listar lo publicado de un producto
+  @@index([isApproved, createdAt]) // la cola del panel y los testimonios
   @@map("reviews")
 }
 

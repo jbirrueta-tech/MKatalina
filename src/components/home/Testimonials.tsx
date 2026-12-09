@@ -6,6 +6,18 @@
  * Cambios respecto a la versión anterior:
  *   - Pasa de Server a Client Component (necesario para useTranslations).
  *   - Eyebrow + título de sección traducidos desde "homepage.testimonials.*".
+ *
+ * DE DÓNDE SALEN LOS TESTIMONIOS (cambio importante)
+ * --------------------------------------------------
+ * Antes eran tres testimonios escritos a mano en este archivo: nombres de
+ * clientas y textos inventados que se mostraban como opiniones reales. Se
+ * eliminaron.
+ *
+ * Ahora llegan como prop desde la portada (src/app/[locale]/page.tsx), que
+ * los lee de la base: reseñas APROBADAS, de 5 estrellas y con texto
+ * suficiente (getHomeTestimonials en src/lib/reviews-db.ts). Si todavía no
+ * hay ninguna, la sección NO se dibuja: mejor que la portada no tenga
+ * testimonios que tenerlos inventados.
  *   - El aria-label del StarRating se construye con t() para que el screen
  *     reader lo lea en el idioma correcto ("X de 5 estrellas" / "X out of
  *     5 stars").
@@ -57,11 +69,12 @@ import { Container } from "@/components/layout/Container";
 import { cn } from "@/lib/utils";
 
 /**
- * Testimonial — estructura de una reseña hardcoded.
+ * Testimonial — un testimonio ya listo para mostrar.
  *
- * Las quotes/autores/productos NO son LocalizedString (decisión arquitectural).
- * Cuando integremos backend con admin curador, puede que cada testimonio
- * sea bilingüe si la marca decide traducirlos manualmente.
+ * Es la misma forma que devuelve getHomeTestimonials: la cita es el texto
+ * que escribió la clienta (no se traduce: son sus palabras), el autor es su
+ * nombre con la inicial del apellido, y el producto viene ya en el idioma
+ * de la visita.
  */
 interface Testimonial {
   quote: string;
@@ -69,30 +82,6 @@ interface Testimonial {
   product: string;
   rating: number;
 }
-
-const testimonials: Testimonial[] = [
-  {
-    quote:
-      "Las piezas son una joya. Encargué unos aretes para mi mamá y llegaron impecablemente empacados. La calidad supera por mucho lo que esperaba. Volveré por más.",
-    author: "María L.",
-    product: "Aretes Camelia",
-    rating: 5,
-  },
-  {
-    quote:
-      "La atención al cliente es excepcional. Tenía dudas sobre el largo del collar y me respondieron en minutos. La pieza es hermosa, justo como en las fotos.",
-    author: "Sofía R.",
-    product: "Collar Luna Llena",
-    rating: 5,
-  },
-  {
-    quote:
-      "Compré una pulsera para regalar y terminé pidiendo otra para mí. Se ven y se sienten de muy buena calidad. Llegan en una caja preciosa, lista para regalar.",
-    author: "Ana M.",
-    product: "Pulsera Dalia",
-    rating: 5,
-  },
-];
 
 /**
  * StarRating — sub-componente local para las estrellas.
@@ -126,8 +115,11 @@ function StarRating({
   );
 }
 
-export function Testimonials() {
+export function Testimonials({ testimonials }: { testimonials: Testimonial[] }) {
   const t = useTranslations("homepage.testimonials");
+
+  // Sin reseñas publicadas todavía: no se dibuja la sección (ver cabecera).
+  if (testimonials.length === 0) return null;
 
   return (
     <section className="py-24 bg-muted/30">

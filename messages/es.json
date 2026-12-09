@@ -463,15 +463,14 @@
       "barAriaLabel": "{count} reseñas con {rating} estrellas"
     },
     "loginPrompt": {
-      "title": "¿Ya tienes este producto?",
-      "description": "Inicia sesión o crea una cuenta para compartir tu experiencia con otras clientas.",
+      "title": "¿Ya tienes esta pieza?",
+      "description": "Las reseñas las escriben las clientas que compraron la pieza y ya la recibieron. Inicia sesión con la cuenta de tu compra para escribir la tuya.",
       "loginButton": "Iniciar sesión",
       "registerButton": "Crear cuenta"
     },
     "empty": {
       "title": "Aún no hay reseñas",
-      "descriptionAuthenticated": "Sé la primera en compartir tu experiencia con este producto.",
-      "descriptionGuest": "Sé la primera en compartir tu experiencia. Inicia sesión para escribir una reseña."
+      "description": "Esta pieza todavía no tiene reseñas publicadas. Solo pueden escribirlas las clientas que la compraron y ya la recibieron."
     },
     "form": {
       "ariaLabel": "Escribir reseña para {productName}",
@@ -496,10 +495,10 @@
         "commentMax": "Máximo 1000 caracteres"
       },
       "toast": {
-        "successTitle": "¡Gracias por tu reseña!",
-        "successDescription": "Aparecerá pronto en el producto.",
-        "errorTitle": "No pudimos enviar tu reseña",
-        "errorDescription": "Intenta de nuevo en unos momentos."
+        "successTitle": "Reseña enviada",
+        "successDescription": "La revisamos antes de publicarla. Aparecerá en la página en cuanto quede aprobada.",
+        "errorTitle": "No se pudo enviar",
+        "errorDescription": "Inténtalo de nuevo en un momento."
       }
     },
     "list": {
@@ -512,6 +511,18 @@
     },
     "relativeTime": {
       "justNow": "hace unos segundos"
+    },
+    "buyersOnly": {
+      "title": "Reseñas de clientas verificadas",
+      "description": "Solo quienes compraron esta pieza y ya la recibieron pueden reseñarla. Si la compraste como invitada, entra con la cuenta del mismo correo de tu pedido."
+    },
+    "pending": {
+      "title": "Tu reseña está en revisión",
+      "description": "Gracias por escribirla. La revisamos antes de publicarla y aparecerá en esta página en cuanto quede aprobada."
+    },
+    "alreadyReviewed": {
+      "title": "Ya reseñaste esta pieza",
+      "description": "Tu reseña está publicada más abajo. Se puede escribir una por pieza."
     }
   },
   "catalog": {

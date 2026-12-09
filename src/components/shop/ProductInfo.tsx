@@ -81,41 +81,48 @@ export function ProductInfo({ product }: ProductInfoProps) {
         {productName}
       </h1>
 
-      {/* Rating */}
-      <div className="flex items-center gap-3">
-        <div
-          className="flex gap-0.5"
-          aria-label={t("rating.ariaLabel", { rating: product.averageRating })}
-        >
-          {[1, 2, 3, 4, 5].map((star) => (
-            <Star
-              key={star}
-              className={cn(
-                "h-4 w-4",
-                star <= Math.round(product.averageRating)
-                  ? "fill-accent text-accent"
-                  : "fill-none text-muted-foreground"
-              )}
-              aria-hidden="true"
-            />
-          ))}
+      {/*
+        Rating. Solo se muestra si la pieza YA TIENE reseñas publicadas: con
+        cero quedaba "0.0 (0 reseñas)" y cinco estrellas vacías en cada ficha,
+        que se lee como una mala calificación en lugar de "todavía nadie la ha
+        reseñado". La sección de reseñas de más abajo ya lo explica.
+      */}
+      {product.reviewCount > 0 && (
+        <div className="flex items-center gap-3">
+          <div
+            className="flex gap-0.5"
+            aria-label={t("rating.ariaLabel", { rating: product.averageRating })}
+          >
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Star
+                key={star}
+                className={cn(
+                  "h-4 w-4",
+                  star <= Math.round(product.averageRating)
+                    ? "fill-accent text-accent"
+                    : "fill-none text-muted-foreground"
+                )}
+                aria-hidden="true"
+              />
+            ))}
+          </div>
+          <span className="text-sm text-foreground font-medium tabular-nums">
+            {product.averageRating.toFixed(1)}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            ({product.reviewCount}{" "}
+            {/*
+             * Singular vs plural traducido.
+             * En español: "1 reseña" / "47 reseñas"
+             * En inglés: "1 review" / "47 reviews"
+             */}
+            {product.reviewCount === 1
+              ? t("rating.reviewSingular")
+              : t("rating.reviewPlural")}
+            )
+          </span>
         </div>
-        <span className="text-sm text-foreground font-medium tabular-nums">
-          {product.averageRating.toFixed(1)}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          ({product.reviewCount}{" "}
-          {/*
-           * Singular vs plural traducido.
-           * En español: "1 reseña" / "47 reseñas"
-           * En inglés: "1 review" / "47 reviews"
-           */}
-          {product.reviewCount === 1
-            ? t("rating.reviewSingular")
-            : t("rating.reviewPlural")}
-          )
-        </span>
-      </div>
+      )}
 
       {/* Precio — formato universal mediante formatPrice */}
       <div className="flex items-baseline gap-3 py-2">

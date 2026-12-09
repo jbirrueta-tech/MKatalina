@@ -29,8 +29,20 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 const COPY = {
-  es: { orders: "Pedidos", reservations: "Apartados", products: "Productos", catalog: "Catálogo" },
-  en: { orders: "Orders", reservations: "Reservations", products: "Products", catalog: "Catalog" },
+  es: {
+    orders: "Pedidos",
+    reservations: "Apartados",
+    products: "Productos",
+    catalog: "Catálogo",
+    reviews: "Reseñas",
+  },
+  en: {
+    orders: "Orders",
+    reservations: "Reservations",
+    products: "Products",
+    catalog: "Catalog",
+    reviews: "Reviews",
+  },
 } as const;
 
 export function AdminNav() {
@@ -43,6 +55,7 @@ export function AdminNav() {
     { href: "/admin/apartados", label: t.reservations, exact: false },
     { href: "/admin/productos", label: t.products, exact: false },
     { href: "/admin/catalogo", label: t.catalog, exact: false },
+    { href: "/admin/resenas", label: t.reviews, exact: false },
   ];
 
   return (

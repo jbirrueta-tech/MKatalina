@@ -1,30 +1,30 @@
 /**
  * ============================================================================
- * PRODUCT REVIEWS — KATALINA (Fase 12 Turno 3B.3: bilingüe)
+ * PRODUCT REVIEWS — MKATALINA (reseñas reales, solo de quien compró)
  * ============================================================================
  *
- * Cambios respecto a la versión anterior:
- *   - import Link de "next/link" → "@/i18n/navigation"
- *   - useTranslations agregado con namespace "reviews"
- *   - Header de sección (eyebrow + título) traducido
- *   - LoginPrompt traducido (título, descripción, 2 botones)
- *   - EmptyState traducido (título + descripción según auth status)
+ * La sección de reseñas de la ficha de producto. Recibe del servidor:
+ *   - initialReviews / initialStats → solo reseñas APROBADAS (la página las
+ *     lee con src/lib/reviews-db.ts);
+ *   - permission → qué puede hacer quien está viendo la ficha.
  *
- * Lo que NO cambia:
- *   - Recibe productName como prop YA RESUELTO (el padre lo pasa con
- *     getLocalized — verificado en page.tsx)
- *   - Estado local de reseñas + recalculate stats
- *   - Estructura de sub-componentes (ReviewSummary, ReviewForm, ReviewsList)
+ * SEGÚN EL PERMISO SE MUESTRA UNA COSA DISTINTA:
+ *   guest      → invitación a entrar o registrarse;
+ *   noPurchase → aviso de que las reseñas son de clientas que compraron;
+ *   canReview  → el formulario;
+ *   pending    → "tu reseña está en revisión";
+ *   published  → "ya publicaste tu reseña de esta pieza".
  *
- * Decisión arquitectural mantenida:
- *   Las reseñas mock NO se traducen. El title/comment de cada Review se
- *   queda en español (es contenido editorial específico de cada testimonio).
- *   Solo se traduce el UI alrededor.
+ * El permiso que importa es el del SERVIDOR: la acción submitReview lo
+ * vuelve a calcular antes de guardar. Esto de aquí es la interfaz, no la
+ * cerradura.
  *
- * En el futuro, cuando lleguen reseñas reales con backend, cada Review
- * tendrá `language: "es" | "en"` y se mostrará con su idioma original,
- * agregando un disclaimer "Traducido del español" si quisiéramos i18n
- * automática. Pero esa es discusión para Fase 12 backend.
+ * AL ENVIAR no se agrega la reseña a la lista: nace pendiente de aprobación
+ * en el panel, así que fingir que ya se publicó sería engañoso. Se muestra
+ * un aviso de que quedó en revisión.
+ *
+ * Antes este componente guardaba las reseñas solo en memoria (se perdían al
+ * recargar) y la ficha mostraba 16 reseñas inventadas desde el código.
  * ============================================================================
  */
 
@@ -33,15 +33,16 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { LogIn } from "lucide-react";
+import { Clock, LogIn, ShieldCheck } from "lucide-react";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/button";
 import { ReviewSummary } from "@/components/shop/ReviewSummary";
 import { ReviewForm } from "@/components/shop/ReviewForm";
 import { ReviewsList } from "@/components/shop/ReviewsList";
-import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import type { Review, NewReviewInput, ReviewStats } from "@/types/review";
+import type { ReviewPermission } from "@/lib/reviews-db";
+import { submitReview } from "@/actions/reviews";
 
 interface ProductReviewsProps {
   productSlug: string;
@@ -52,6 +53,8 @@ interface ProductReviewsProps {
   productName: string;
   initialReviews: Review[];
   initialStats: ReviewStats;
+  /** Qué puede hacer quien está viendo la ficha (lo calcula el servidor). */
+  permission: ReviewPermission;
 }
 
 export function ProductReviews({
@@ -59,43 +62,41 @@ export function ProductReviews({
   productName,
   initialReviews,
   initialStats,
+  permission,
 }: ProductReviewsProps) {
   const t = useTranslations("reviews");
-  const { isAuthenticated, user } = useAuth();
+
+  // Las reseñas publicadas no cambian en el navegador: una nueva queda
+  // pendiente de aprobación, así que no se agrega a la lista.
+  const reviews = initialReviews;
+  const stats = initialStats;
+
+  // true cuando la persona acaba de enviar su reseña en esta visita.
+  const [justSent, setJustSent] = useState(false);
 
   /**
-   * Estado local de reseñas.
-   * Cuando el usuario envía una nueva, la agregamos al inicio del array
-   * y recalculamos las stats agregadas.
+   * Envía la reseña al servidor. Devuelve el error para que el formulario lo
+   * muestre junto a los campos; si sale bien, se cambia el formulario por el
+   * aviso de revisión.
    */
-  const [reviews, setReviews] = useState<Review[]>(initialReviews);
-  const [stats, setStats] = useState<ReviewStats>(initialStats);
+  const handleSubmit = async (input: NewReviewInput) => {
+    const res = await submitReview(productSlug, input);
+    if (!res.ok) {
+      // ReviewForm espera que un fallo se lance, para no limpiar lo escrito.
+      throw new Error(res.error);
+    }
+    setJustSent(true);
+  };
 
-  /**
-   * handleNewReview — agrega una reseña al estado local (optimistic UI).
-   * En Fase 12+ con backend: POST + refetch.
-   */
-  const handleNewReview = (input: NewReviewInput) => {
-    if (!user) return;
-
-    const newReview: Review = {
-      id: `local-${Date.now()}`,
-      productSlug,
-      userId: user.id,
-      userName: user.firstName,
-      rating: input.rating,
-      title: input.title,
-      comment: input.comment,
-      createdAt: new Date().toISOString(),
-      verified: false,
-      helpful: 0,
-    };
-
-    const updatedReviews = [newReview, ...reviews];
-    setReviews(updatedReviews);
-
-    const newStats = calculateStatsFromList(updatedReviews);
-    setStats(newStats);
+  /** Qué va en el lugar del formulario, según el permiso. */
+  const renderFormArea = () => {
+    if (justSent || permission.state === "pending") return <PendingNotice />;
+    if (permission.state === "published") return <AlreadyReviewedNotice />;
+    if (permission.state === "canReview") {
+      return <ReviewForm productName={productName} onSubmit={handleSubmit} />;
+    }
+    if (permission.state === "noPurchase") return <BuyersOnlyNotice />;
+    return <LoginPrompt />;
   };
 
   return (
@@ -120,17 +121,8 @@ export function ProductReviews({
           {/* Resumen agregado (solo si hay reseñas) */}
           <ReviewSummary stats={stats} />
 
-          {/* Formulario o banner login */}
-          <div className="py-8">
-            {isAuthenticated ? (
-              <ReviewForm
-                productName={productName}
-                onSubmit={handleNewReview}
-              />
-            ) : (
-              <LoginPrompt />
-            )}
-          </div>
+          {/* Formulario, invitación a entrar o aviso, según el permiso */}
+          <div className="py-8">{renderFormArea()}</div>
 
           {/* Lista de reseñas o estado vacío */}
           {reviews.length > 0 ? (
@@ -182,52 +174,61 @@ function LoginPrompt() {
  */
 function EmptyState() {
   const t = useTranslations("reviews.empty");
-  const { isAuthenticated } = useAuth();
 
   return (
     <div className="py-12 text-center">
       <h3 className="font-display text-xl font-medium mb-2">{t("title")}</h3>
       <p className="text-sm text-muted-foreground max-w-md mx-auto">
-        {isAuthenticated
-          ? t("descriptionAuthenticated")
-          : t("descriptionGuest")}
+        {t("description")}
       </p>
     </div>
   );
 }
 
 /**
- * calculateStatsFromList — recalcula stats al agregar una reseña local.
- * Sin cambios respecto a la versión anterior.
+ * BuyersOnlyNotice — tiene sesión pero no compró esta pieza (o aún no le
+ * llega). Se explica el motivo en lugar de esconder el formulario sin más.
  */
-function calculateStatsFromList(reviews: Review[]): ReviewStats {
-  if (reviews.length === 0) {
-    return {
-      averageRating: 0,
-      totalReviews: 0,
-      distribution: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 },
-    };
-  }
+function BuyersOnlyNotice() {
+  const t = useTranslations("reviews.buyersOnly");
 
-  const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
-  const averageRating = sum / reviews.length;
+  return (
+    <div className="border border-border rounded-md p-8 text-center bg-muted/30">
+      <ShieldCheck className="h-6 w-6 mx-auto text-accent mb-3" />
+      <h3 className="font-display text-xl font-medium mb-2">{t("title")}</h3>
+      <p className="text-sm text-muted-foreground max-w-md mx-auto">
+        {t("description")}
+      </p>
+    </div>
+  );
+}
 
-  const distribution: Record<"1" | "2" | "3" | "4" | "5", number> = {
-    "1": 0,
-    "2": 0,
-    "3": 0,
-    "4": 0,
-    "5": 0,
-  };
+/** PendingNotice — ya envió su reseña y está esperando aprobación. */
+function PendingNotice() {
+  const t = useTranslations("reviews.pending");
 
-  for (const review of reviews) {
-    const key = review.rating.toString() as "1" | "2" | "3" | "4" | "5";
-    distribution[key]++;
-  }
+  return (
+    <div className="border border-border rounded-md p-8 text-center bg-muted/30">
+      <Clock className="h-6 w-6 mx-auto text-accent mb-3" />
+      <h3 className="font-display text-xl font-medium mb-2">{t("title")}</h3>
+      <p className="text-sm text-muted-foreground max-w-md mx-auto">
+        {t("description")}
+      </p>
+    </div>
+  );
+}
 
-  return {
-    averageRating,
-    totalReviews: reviews.length,
-    distribution,
-  };
+/** AlreadyReviewedNotice — su reseña ya está publicada en esta ficha. */
+function AlreadyReviewedNotice() {
+  const t = useTranslations("reviews.alreadyReviewed");
+
+  return (
+    <div className="border border-border rounded-md p-8 text-center bg-muted/30">
+      <ShieldCheck className="h-6 w-6 mx-auto text-accent mb-3" />
+      <h3 className="font-display text-xl font-medium mb-2">{t("title")}</h3>
+      <p className="text-sm text-muted-foreground max-w-md mx-auto">
+        {t("description")}
+      </p>
+    </div>
+  );
 }

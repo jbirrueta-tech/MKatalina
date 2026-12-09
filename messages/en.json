@@ -463,15 +463,14 @@
       "barAriaLabel": "{count} reviews with {rating} stars"
     },
     "loginPrompt": {
-      "title": "Do you already own this product?",
-      "description": "Sign in or create an account to share your experience with other customers.",
+      "title": "Already own this piece?",
+      "description": "Reviews are written by customers who bought the piece and have received it. Sign in with the account you used for your order to write yours.",
       "loginButton": "Sign in",
       "registerButton": "Create account"
     },
     "empty": {
       "title": "No reviews yet",
-      "descriptionAuthenticated": "Be the first to share your experience with this product.",
-      "descriptionGuest": "Be the first to share your experience. Sign in to write a review."
+      "description": "This piece has no published reviews yet. Only customers who bought it and have received it can write one."
     },
     "form": {
       "ariaLabel": "Write a review for {productName}",
@@ -496,10 +495,10 @@
         "commentMax": "Maximum 1000 characters"
       },
       "toast": {
-        "successTitle": "Thanks for your review!",
-        "successDescription": "It will appear on the product soon.",
-        "errorTitle": "We couldn't send your review",
-        "errorDescription": "Try again in a few moments."
+        "successTitle": "Review sent",
+        "successDescription": "We check reviews before publishing. Yours will appear on the page once approved.",
+        "errorTitle": "Couldn't send it",
+        "errorDescription": "Please try again in a moment."
       }
     },
     "list": {
@@ -512,6 +511,18 @@
     },
     "relativeTime": {
       "justNow": "a few seconds ago"
+    },
+    "buyersOnly": {
+      "title": "Verified customer reviews",
+      "description": "Only customers who bought this piece and have received it can review it. If you checked out as a guest, sign in with an account using the same email as your order."
+    },
+    "pending": {
+      "title": "Your review is being reviewed",
+      "description": "Thanks for writing it. We check reviews before publishing, and yours will appear on this page once approved."
+    },
+    "alreadyReviewed": {
+      "title": "You already reviewed this piece",
+      "description": "Your review is published below. One review per piece."
     }
   },
   "catalog": {
