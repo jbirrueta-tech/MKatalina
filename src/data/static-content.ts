@@ -267,7 +267,7 @@ export const contactContent = {
     },
   },
   details: {
-    email: "hola@mkatalina.mx",
+    email: "maria.katalina@mkatalina.com",
     phone: "+52 (669) 123 4567",
     phoneDisplay: "+52 669 123 4567",
     address: {
@@ -514,14 +514,14 @@ export const policiesContent = {
         es: [
           "Aceptamos devoluciones y cambios dentro de los 30 días naturales posteriores a la fecha de entrega, siempre que la pieza esté sin uso, en su empaque original y con sus etiquetas.",
           "Por razones de higiene, los aretes no admiten devolución ni cambio, salvo defecto de fábrica. Las piezas personalizadas o grabadas tampoco son retornables, por tratarse de productos hechos a pedido.",
-          "Para iniciar una devolución o cambio, escríbenos a hola@mkatalina.mx indicando tu número de pedido y el motivo. Te daremos los pasos a seguir.",
+          "Para iniciar una devolución o cambio, escríbenos a maria.katalina@mkatalina.com indicando tu número de pedido y el motivo. Te daremos los pasos a seguir.",
           "El costo del envío de retorno corre por cuenta del cliente, salvo que la devolución se deba a un error nuestro o a un defecto de fábrica.",
           "Una vez que recibimos y revisamos la pieza, procesamos el reembolso al mismo método de pago en un plazo de 5 a 10 días hábiles, o realizamos el cambio acordado.",
         ],
         en: [
           "We accept returns and exchanges within 30 calendar days following the delivery date, provided the piece is unused, in its original packaging and with its tags.",
           "For hygiene reasons, earrings cannot be returned or exchanged, except for manufacturing defects. Personalized or engraved pieces are also non-returnable, as they are made to order.",
-          "To start a return or exchange, write to us at hola@mkatalina.mx with your order number and the reason. We will guide you through the steps.",
+          "To start a return or exchange, write to us at maria.katalina@mkatalina.com with your order number and the reason. We will guide you through the steps.",
           "Return shipping costs are covered by the customer, unless the return is due to our error or a manufacturing defect.",
           "Once we receive and inspect the piece, we process the refund to the original payment method within 5 to 10 business days, or carry out the agreed exchange.",
         ],
@@ -534,12 +534,12 @@ export const policiesContent = {
         es: [
           "Todas nuestras piezas cuentan con una garantía de 30 días por defectos de fabricación. Si tu pieza presenta una falla de origen, la reparamos o reemplazamos sin costo.",
           "La garantía no cubre el desgaste natural por el uso, el oscurecimiento propio de la plata, golpes, humedad, el contacto con perfumes o químicos, ni el mal uso de la pieza.",
-          "Para hacer válida la garantía, escríbenos a hola@mkatalina.mx con tu número de pedido y fotografías de la pieza.",
+          "Para hacer válida la garantía, escríbenos a maria.katalina@mkatalina.com con tu número de pedido y fotografías de la pieza.",
         ],
         en: [
           "All our pieces come with a 30-day warranty against manufacturing defects. If your piece has a defect from origin, we repair or replace it at no cost.",
           "The warranty does not cover natural wear from use, the natural tarnishing of silver, impacts, moisture, contact with perfumes or chemicals, or misuse of the piece.",
-          "To claim the warranty, write to us at hola@mkatalina.mx with your order number and photos of the piece.",
+          "To claim the warranty, write to us at maria.katalina@mkatalina.com with your order number and photos of the piece.",
         ],
       },
     },
@@ -573,12 +573,12 @@ export const privacyContent = {
       paragraphs: {
         es: [
           "En cumplimiento de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP), te informamos cómo tratamos tus datos personales.",
-          "El responsable del tratamiento de tus datos es María Guadalupe Rubio Sandoval, con domicilio en Andalucía 15, Fraccionamiento Mediterráneo, Mazatlán, Sinaloa. Para cualquier asunto relacionado con tus datos personales puedes contactarnos en hola@mkatalina.mx.",
+          "El responsable del tratamiento de tus datos es María Guadalupe Rubio Sandoval, con domicilio en Andalucía 15, Fraccionamiento Mediterráneo, Mazatlán, Sinaloa. Para cualquier asunto relacionado con tus datos personales puedes contactarnos en maria.katalina@mkatalina.com.",
         ],
         en: [
           ENGLISH_LEGAL_DISCLAIMER,
           "In compliance with the Mexican Federal Law on Protection of Personal Data Held by Private Parties (LFPDPPP), we inform you how we process your personal data.",
-          "The party responsible for processing your data is María Guadalupe Rubio Sandoval, with address at Andalucía 15, Fraccionamiento Mediterráneo, Mazatlán, Sinaloa. For any matter related to your personal data you may contact us at hola@mkatalina.mx.",
+          "The party responsible for processing your data is María Guadalupe Rubio Sandoval, with address at Andalucía 15, Fraccionamiento Mediterráneo, Mazatlán, Sinaloa. For any matter related to your personal data you may contact us at maria.katalina@mkatalina.com.",
         ],
       },
     },
@@ -613,12 +613,12 @@ export const privacyContent = {
         es: [
           "Finalidades primarias, necesarias para darte el servicio: procesar y entregar tus pedidos y apartados; gestionar tu cuenta; brindarte atención y soporte; y cumplir obligaciones legales y fiscales.",
           "Finalidades secundarias, que no son necesarias y requieren tu consentimiento: enviarte comunicaciones comerciales, promociones y novedades (newsletter).",
-          "Si no deseas que tus datos se usen para las finalidades secundarias, puedes manifestarlo en cualquier momento escribiendo a hola@mkatalina.mx. Negarte a estas finalidades no afecta la prestación del servicio.",
+          "Si no deseas que tus datos se usen para las finalidades secundarias, puedes manifestarlo en cualquier momento escribiendo a maria.katalina@mkatalina.com. Negarte a estas finalidades no afecta la prestación del servicio.",
         ],
         en: [
           "Primary purposes, necessary to provide the service: process and deliver your orders and reservations; manage your account; provide customer care and support; and comply with legal and tax obligations.",
           "Secondary purposes, which are not necessary and require your consent: sending you commercial communications, promotions and news (newsletter).",
-          "If you do not want your data used for secondary purposes, you may say so at any time by writing to hola@mkatalina.mx. Declining these purposes does not affect the service.",
+          "If you do not want your data used for secondary purposes, you may say so at any time by writing to maria.katalina@mkatalina.com. Declining these purposes does not affect the service.",
         ],
       },
     },
@@ -650,12 +650,12 @@ export const privacyContent = {
       paragraphs: {
         es: [
           "Tienes derecho a Acceder a tus datos, Rectificarlos cuando sean inexactos, Cancelarlos cuando consideres que no se requieren, y Oponerte a su tratamiento (derechos ARCO). También puedes revocar el consentimiento que nos hayas otorgado.",
-          "Para ejercer cualquiera de estos derechos, envía tu solicitud a hola@mkatalina.mx indicando tu nombre, el derecho que deseas ejercer y los datos sobre los que recae. Podremos solicitarte una identificación para verificar tu identidad.",
+          "Para ejercer cualquiera de estos derechos, envía tu solicitud a maria.katalina@mkatalina.com indicando tu nombre, el derecho que deseas ejercer y los datos sobre los que recae. Podremos solicitarte una identificación para verificar tu identidad.",
           "Te responderemos dentro de los plazos que marca la ley.",
         ],
         en: [
           "You have the right to Access your data, Rectify it when inaccurate, Cancel it when you consider it is not needed, and Object to its processing (ARCO rights). You may also revoke any consent you have given us.",
-          "To exercise any of these rights, send your request to hola@mkatalina.mx stating your name, the right you wish to exercise, and the data it concerns. We may ask for an ID to verify your identity.",
+          "To exercise any of these rights, send your request to maria.katalina@mkatalina.com stating your name, the right you wish to exercise, and the data it concerns. We may ask for an ID to verify your identity.",
           "We will respond within the time frames established by law.",
         ],
       },

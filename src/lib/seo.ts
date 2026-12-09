@@ -9,7 +9,7 @@
  *   - SITE_DESCRIPTION: ahora menciona "MKatalina" implícitamente (es la
  *     descripción del sitio, no menciona el nombre directo pero es info
  *     del sitio rebrandeado)
- *   - TWITTER_HANDLE: "@katalina_mx" → "@mkatalina_mx"
+ *   - TWITTER_HANDLE: ya no se usa (no hay cuenta de X)
  *
  * Lo que NO cambia:
  *   - SITE_LOCALE y SITE_LANG (sigue siendo es_MX / es-MX)
@@ -40,7 +40,8 @@
  *   1. HECHO (diciembre 2026): el dominio real es www.mkatalina.com
  *   2. Subir og-default.png al /public/ del proyecto (1200x630)
  *   3. Configurar GOOGLE_SITE_VERIFICATION con el código real de Search Console
- *   4. Confirmar el handle real de Twitter/X si va a tener cuenta
+ *   4. HECHO (diciembre 2026): no hay cuenta de X; las redes son
+ *      Instagram y Facebook
  * ─────────────────────────────────────────────────────────────────────
  * ============================================================================
  */
@@ -98,12 +99,19 @@ export const SITE_LANG = "es-MX";
 export const OG_DEFAULT_IMAGE = `${SITE_URL}/og-default.png`;
 
 /**
- * Twitter handle (sin @). Aparece como "author" cuando se comparte en Twitter.
+ * Cuenta de X (antes Twitter) de la tienda.
  *
- * IMPORTANTE: confirma que este handle esté disponible/registrado antes de
- * producción. Si está tomado, ajustar a una alternativa (ej. @mkatalinajoyeria).
+ * MKatalina NO tiene cuenta en X: sus redes son Instagram y Facebook
+ * (@mkatalina.mx en las dos). Aquí había un handle inventado,
+ * "@mkatalina_mx", que se publicaba en cada página como la cuenta oficial
+ * del sitio; al compartir un enlace, X lo mostraba como autor y llevaba a
+ * una cuenta que no es de la tienda.
+ *
+ * Queda en null y las etiquetas de X se publican sin autor (la tarjeta con
+ * la imagen y el texto se sigue viendo igual). Si algún día abre cuenta,
+ * poner aquí su handle con @ y volver a pasarlo en src/app/[locale]/layout.tsx.
  */
-export const TWITTER_HANDLE = "@mkatalina_mx";
+export const TWITTER_HANDLE: string | null = null;
 
 /**
  * Verificación de Google Search Console.
