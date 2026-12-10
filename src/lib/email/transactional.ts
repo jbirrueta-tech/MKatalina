@@ -11,8 +11,8 @@
  *  Quién las llama (siempre dentro de after() de Next.js, para no hacer
  *  esperar a nadie):
  *    - Confirmaciones de compra → acciones de cobro de src/actions/paypal.ts.
- *    - Avisos de envío/entrega (Etapa 6B) → acciones del panel en
- *      src/actions/admin.ts (shipOrder, updateOrderStatus, shipReservation).
+ *    - Avisos de envío (Etapa 10) → addShipmentEvent, en
+ *      src/actions/admin-shipping.ts: un correo por cada cambio de estado.
  *
  *  ETAPA 7: las direcciones llevan el país, y el nombre del método de envío
  *  sale de src/lib/shipping-rates.ts (incluye el internacional).
@@ -35,20 +35,15 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { sendEmail, getSiteUrl } from "./send";
 import { toEmailLocale } from "./layout";
-import { shippingMethodLabel } from "@/lib/shipping-rates";
+import { methodLabel } from "@/lib/shipping-config";
 import {
   orderConfirmationEmail,
   reservationDepositEmail,
   reservationCompletedEmail,
-  shipmentEmail,
-  orderDeliveredEmail,
+  shipmentUpdateEmail,
   type EmailAddress,
 } from "./templates";
-import {
-  carrierLabel,
-  carrierNeedsPaste,
-  carrierTrackingUrl,
-} from "@/lib/shipping-carriers";
+import { buildTrackingLink, formatEstimatedDate } from "@/lib/shipment-status";
 
 
 /** Datos del producto guardados en el snapshot JSON del apartado. */
@@ -210,7 +205,7 @@ export async function sendReservationCompletedEmail(
         remainingAmount: reservation.remainingAmount,
         deliveryMethod: isShipping ? "shipping" : "pickup",
         shippingLabel: isShipping
-          ? shippingMethodLabel(reservation.shippingMethodId, locale) || null
+          ? (await methodLabel(reservation.shippingMethodId, locale)) || null
           : null,
         shippingCost: reservation.shippingCost,
         address,
@@ -225,7 +220,7 @@ export async function sendReservationCompletedEmail(
   }
 }
 
-/* ─────────────────────── Avisos de envío (Etapa 6B) ─────────────────────── */
+/* ─────────────────────── Avisos de envío (Etapa 10) ─────────────────────── */
 
 /** Dirección de un pedido en el formato del correo. */
 function orderAddress(order: {
@@ -256,112 +251,104 @@ function orderAddress(order: {
   };
 }
 
-/** "Tu pedido va en camino" (pedido marcado como ENVIADO). */
-export async function sendOrderShippedEmail(orderId: string): Promise<void> {
+/**
+ * Aviso de un cambio de estado del envío (Etapa 10). Lo programa
+ * addShipmentEvent (src/actions/admin-shipping.ts) cuando la tienda marca
+ * "Avisar al cliente". Si el correo sale bien, anota la hora en el evento
+ * (notifiedAt) para que el panel muestre que el cliente ya fue avisado.
+ */
+export async function sendShipmentUpdateEmail(eventId: string): Promise<void> {
   try {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: { items: true },
+    const event = await prisma.shipmentEvent.findUnique({
+      where: { id: eventId },
+      include: {
+        shipment: {
+          include: {
+            carrier: true,
+            order: { include: { items: true } },
+            reservation: { include: { profile: { select: { email: true, firstName: true } } } },
+          },
+        },
+      },
     });
-    if (!order?.carrier) {
-      console.error(`[email] El pedido ${orderId} no tiene datos de envío.`);
+    if (!event) {
+      console.error(`[email] No se encontró el evento de envío ${eventId}.`);
       return;
     }
 
-    const locale = toEmailLocale(order.locale);
+    const { shipment } = event;
+    const order = shipment.order;
+    const reservation = shipment.reservation;
     const siteUrl = getSiteUrl();
-    const email = shipmentEmail(
-      {
+    const link = buildTrackingLink(shipment.carrier?.trackingUrlTemplate, shipment.trackingNumber);
+
+    let to: string;
+    let locale: ReturnType<typeof toEmailLocale>;
+    let common: {
+      kind: "order" | "reservation";
+      id: string;
+      firstName: string | null;
+      items: { name: string; quantity: number }[];
+      address: EmailAddress | null;
+    };
+
+    if (order) {
+      to = order.email;
+      locale = toEmailLocale(order.locale);
+      common = {
         kind: "order",
         id: order.id,
         firstName: order.firstName,
         items: order.items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity })),
-        carrierName: carrierLabel(order.carrier, locale),
-        trackingNumber: order.trackingNumber,
-        trackingUrl: carrierTrackingUrl(order.carrier, order.trackingNumber),
-        pasteNumber: carrierNeedsPaste(order.carrier),
         address: orderAddress(order),
-        accountUrl: order.profileId
-          ? `${siteUrl}/${locale}/mis-pedidos/${encodeURIComponent(order.id)}`
-          : null,
-      },
-      locale,
-      siteUrl,
-    );
-
-    await sendEmail({ to: order.email, ...email });
-  } catch (error) {
-    console.error(`[email] Falló el aviso de envío del pedido ${orderId}:`, error);
-  }
-}
-
-/** "Tu pedido fue entregado" (pedido marcado como ENTREGADO). */
-export async function sendOrderDeliveredEmail(orderId: string): Promise<void> {
-  try {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: { items: true },
-    });
-    if (!order) {
-      console.error(`[email] No se encontró el pedido ${orderId} (entregado).`);
-      return;
-    }
-
-    const locale = toEmailLocale(order.locale);
-    const siteUrl = getSiteUrl();
-    const email = orderDeliveredEmail(
-      {
-        id: order.id,
-        firstName: order.firstName,
-        items: order.items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity })),
-        accountUrl: order.profileId ? `${siteUrl}/${locale}/mis-pedidos` : null,
-      },
-      locale,
-      siteUrl,
-    );
-
-    await sendEmail({ to: order.email, ...email });
-  } catch (error) {
-    console.error(`[email] Falló el aviso de entrega del pedido ${orderId}:`, error);
-  }
-}
-
-/** "Tu pieza va en camino" (apartado liquidado, marcado como enviado). */
-export async function sendReservationShippedEmail(reservationId: string): Promise<void> {
-  try {
-    const reservation = await prisma.reservation.findUnique({
-      where: { id: reservationId },
-      include: { profile: { select: { email: true, firstName: true } } },
-    });
-    if (!reservation?.profile || !reservation.carrier) {
-      console.error(`[email] El apartado ${reservationId} no tiene datos de envío.`);
-      return;
-    }
-
-    const locale = toEmailLocale(reservation.locale);
-    const siteUrl = getSiteUrl();
-    const product = readSnapshot(reservation.productSnapshot);
-    const address = readReservationAddress(reservation.shippingAddress);
-
-    const email = shipmentEmail(
-      {
+      };
+    } else if (reservation?.profile) {
+      to = reservation.profile.email;
+      locale = toEmailLocale(reservation.locale);
+      const address = readReservationAddress(reservation.shippingAddress);
+      common = {
         kind: "reservation",
         id: reservation.id,
         firstName: address?.firstName || reservation.profile.firstName,
-        items: [{ name: product.name, quantity: 1 }],
-        carrierName: carrierLabel(reservation.carrier, locale),
-        trackingNumber: reservation.trackingNumber,
-        trackingUrl: carrierTrackingUrl(reservation.carrier, reservation.trackingNumber),
-        pasteNumber: carrierNeedsPaste(reservation.carrier),
+        items: [{ name: readSnapshot(reservation.productSnapshot).name, quantity: 1 }],
         address,
-        accountUrl: `${siteUrl}/${locale}/mis-apartados`,
+      };
+    } else {
+      console.error(`[email] El envío ${shipment.id} no tiene pedido ni apartado.`);
+      return;
+    }
+
+    const email = shipmentUpdateEmail(
+      {
+        ...common,
+        status: event.status,
+        note: event.note,
+        carrierName: shipment.carrier
+          ? locale === "en"
+            ? shipment.carrier.nameEn
+            : shipment.carrier.nameEs
+          : null,
+        trackingNumber: shipment.trackingNumber,
+        carrierTrackingUrl: link?.url ?? null,
+        pasteNumber: link?.pasteNumber ?? false,
+        estimatedDelivery: shipment.estimatedDeliveryAt
+          ? formatEstimatedDate(shipment.estimatedDeliveryAt.toISOString(), locale)
+          : null,
+        // Página pública con el número ya escrito (el correo NO va en la
+        // dirección: el cliente lo escribe, así nadie lo ve en un enlace).
+        trackingPageUrl: `${siteUrl}/${locale}/rastreo?pedido=${encodeURIComponent(common.id)}`,
       },
       locale,
       siteUrl,
     );
 
-    await sendEmail({ to: reservation.profile.email, ...email });
+    // sendEmail devuelve false si no salió (sin llave de Resend, error…):
+    // en ese caso NO se marca como avisado.
+    const sent = await sendEmail({ to, ...email });
+    if (sent) {
+      await prisma.shipmentEvent.update({ where: { id: eventId }, data: { notifiedAt: new Date() } });
+    }
   } catch (error) {
-    console.error(`[email] Falló el aviso de envío del apartado ${reservationId}:`, error);
+    console.error(`[email] Falló el aviso del evento de envío ${eventId}:`, error);
   }
 }

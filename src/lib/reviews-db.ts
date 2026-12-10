@@ -20,8 +20,9 @@
  *      el mismo correo con el que después se registró (Order.email).
  *    - APARTADO liquidado (COMPLETADO) de ese producto: si lo recogió en
  *      tienda (pickup) ya lo tiene; si pidió envío, debe estar marcado como
- *      enviado (shippedAt). Los apartados no tienen estado "entregado"
- *      propio, así que esto es lo más cercano a "ya lo recibió".
+ *      enviado (shipments.shippedAt). Se conserva la regla de la Etapa 6B
+ *      ("ya salió") aunque desde la Etapa 10 el envío también registra
+ *      "Entregado".
  *
  *  No basta con haber pagado: la regla es haberlo recibido. Así la reseña
  *  habla de la pieza en la mano.
@@ -176,7 +177,14 @@ async function hasCompletedReservation(
     WHERE "profileId" = ${profileId}::uuid
       AND "status" = 'COMPLETADO'
       AND "productSnapshot"->>'slug' = ${productSlug}
-      AND ("deliveryMethod" = 'pickup' OR "shippedAt" IS NOT NULL)
+      AND (
+        "deliveryMethod" = 'pickup'
+        -- Etapa 10: la fecha de envío vive en la tabla shipments.
+        OR EXISTS (
+          SELECT 1 FROM "shipments" s
+          WHERE s."reservationId" = "reservations"."id" AND s."shippedAt" IS NOT NULL
+        )
+      )
     LIMIT 1
   `;
   return rows.length > 0;

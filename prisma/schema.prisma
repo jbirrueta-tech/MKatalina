@@ -189,7 +189,7 @@ model Order {
   notes        String? // notas para el repartidor
 
   // Envío (snapshot)
-  shippingMethodId String // "estandar" | "express"
+  shippingMethodId String // slug del método (tabla shipping_methods)
   shippingLabel    String // etiqueta ya resuelta al idioma de compra
   shippingCost     Int    // pesos enteros
 
@@ -203,14 +203,14 @@ model Order {
   locale        String      @default("es")
   paypalOrderId String? // para el pago real (paso 2)
 
-  // ── Envío (Fase 13 · Etapa 6B) ─────────────────────────────────────────
-  // Se llenan cuando el admin marca el pedido como ENVIADO / ENTREGADO.
-  // carrier: "estafeta" | "dhl" | "local" (ver src/lib/shipping-carriers.ts).
-  carrier        String?
-  // Número de guía de la paquetería (null en entrega local).
-  trackingNumber String?
-  shippedAt      DateTime?
-  deliveredAt    DateTime?
+  // ── Envío físico (Fase 13 · Etapa 10) ─────────────────────────────────
+  // La guía, la paquetería, las fechas y el historial ya NO viven aquí: están
+  // en el modelo Shipment (uno por pedido). Antes eran columnas sueltas
+  // (carrier, trackingNumber, shippedAt, deliveredAt) que solo guardaban el
+  // último dato; Shipment guarda además cada cambio de estado con su fecha.
+  // Los campos shippingMethodId / shippingLabel / shippingCost de arriba se
+  // QUEDAN: son lo que el cliente pagó (snapshot de la factura).
+  shipment Shipment?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -299,7 +299,7 @@ model Reservation {
 
   // Orden de PayPal con la que se cobró el resto (+ envío, si aplica).
   completionPaypalOrderId String?
-  // Método de envío del checkout ("estandar" | "express"); null = recoger.
+  // Método de envío elegido (slug de shipping_methods); null = recoger.
   shippingMethodId        String?
   // Costo del envío cobrado, en pesos enteros (0 = recoger en tienda).
   shippingCost            Int     @default(0)
@@ -308,12 +308,10 @@ model Reservation {
   // cambia aunque el cliente edite después sus datos. null = recoger.
   shippingAddress         Json?
 
-  // ── Envío de la pieza (Etapa 6B) ───────────────────────────────────────
-  // Solo en apartados liquidados con envío, cuando el admin los marca como
-  // enviados. Mismos valores que en Order.
-  carrier        String?
-  trackingNumber String?
-  shippedAt      DateTime?
+  // ── Envío de la pieza (Fase 13 · Etapa 10) ─────────────────────────────
+  // Igual que en Order: guía, paquetería, fechas e historial viven en
+  // Shipment. Solo existe en apartados liquidados con envío a domicilio.
+  shipment Shipment?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -764,4 +762,218 @@ model SiteSection {
   @@index([block, position])
   @@index([parentId])
   @@map("site_sections")
+}
+
+// ============================================================================
+//  ENVÍOS POR PAQUETERÍA (Fase 13 · Etapa 10)
+// ----------------------------------------------------------------------------
+//  Antes, las tarifas, las zonas y las paqueterías estaban escritas en el
+//  código (src/lib/shipping-rates.ts y shipping-carriers.ts): cambiar un
+//  precio exigía programar y volver a publicar. Ahora son tablas que el admin
+//  edita en /admin/envios, y el checkout, los apartados, el cobro de PayPal y
+//  los correos las leen de aquí.
+//
+//  CÓMO SE CALCULA EL ENVÍO QUE PAGA EL CLIENTE (tarifa fija, sin peso)
+//    1. El país de la dirección cae en UNA zona (ShippingZone.countries). Si
+//       no está en ninguna, cae en la zona marcada como "resto del mundo".
+//    2. Se ofrecen los métodos ACTIVOS que tienen precio para esa zona
+//       (ShippingRate) y cuyo código postal coincide (si el método lo limita,
+//       como la entrega local en Mazatlán).
+//    3. El precio es el de ShippingRate. El servidor lo recalcula siempre al
+//       cobrar: nunca confía en el número que manda el navegador.
+//
+//  SEGUIMIENTO (lo que captura la tienda y consulta el cliente)
+//    Shipment: UN envío por pedido o apartado (una sola guía).
+//    ShipmentEvent: cada cambio de estado (Preparando, Enviado, En tránsito…)
+//    con su fecha y una nota opcional para el cliente. El estado actual del
+//    envío es el del evento más reciente; así nunca se contradicen.
+// ============================================================================
+
+/// Estados del envío físico (los ve el cliente en su historial).
+enum ShipmentStatus {
+  PREPARANDO // empacando el pedido
+  ENVIADO // la paquetería ya lo recogió (hay guía)
+  EN_TRANSITO // en camino entre ciudades
+  EN_REPARTO // salió a entrega en la ciudad de destino
+  ENTREGADO // el cliente lo recibió
+  INCIDENCIA // retraso, dirección incorrecta, intento fallido…
+}
+
+/// Zona de envío: grupo de países con el mismo precio (México, Europa…).
+model ShippingZone {
+  id String @id @default(uuid())
+
+  nameEs String
+  nameEn String
+
+  // Países de la zona (códigos ISO de 2 letras: "MX", "US", "ES"…). Un país
+  // solo puede estar en una zona; lo valida src/actions/admin-shipping.ts.
+  countries String[]
+
+  // true = "resto del mundo": recibe a los países que no están en ninguna
+  // otra zona. Solo puede haber una.
+  isFallback Boolean @default(false)
+
+  position Int @default(0)
+
+  rates ShippingRate[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("shipping_zones")
+}
+
+/// Método de envío que elige el cliente (Estándar, Express, Internacional…).
+model ShippingMethod {
+  id String @id @default(uuid())
+
+  // Identificador fijo. Es lo que se guarda en Order.shippingMethodId y
+  // Reservation.shippingMethodId, por eso NO se puede cambiar una vez creado.
+  slug String @unique
+
+  nameEs String
+  nameEn String
+
+  // Días HÁBILES de entrega que se le prometen al cliente ("3-5 días
+  // hábiles"). También sugieren la fecha estimada al marcar como enviado.
+  minDays Int?
+  maxDays Int?
+
+  // Códigos postales donde aplica, como PREFIJOS ("820" = 82000 a 82099).
+  // Vacío = cualquier código postal. Sirve para la entrega local.
+  postalCodePrefixes String[]
+
+  // Paquetería que se propone al registrar el envío (se puede cambiar).
+  defaultCarrierId String?
+  defaultCarrier   Carrier? @relation(fields: [defaultCarrierId], references: [id], onDelete: SetNull)
+
+  // false = no se ofrece en el checkout, pero los pedidos viejos que lo
+  // usaron siguen mostrando su nombre.
+  isActive Boolean @default(true)
+
+  position Int @default(0)
+
+  rates ShippingRate[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("shipping_methods")
+}
+
+/// Precio de un método en una zona. Si no hay fila, el método no se ofrece ahí.
+model ShippingRate {
+  id String @id @default(uuid())
+
+  methodId String
+  method   ShippingMethod @relation(fields: [methodId], references: [id], onDelete: Cascade)
+
+  zoneId String
+  zone   ShippingZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  // Pesos enteros (igual que el resto de los montos). 0 = envío gratis.
+  price Int
+
+  @@unique([methodId, zoneId])
+  @@index([zoneId])
+  @@map("shipping_rates")
+}
+
+/// Paquetería (Estafeta, DHL…) o forma de entrega sin guía (entrega local).
+model Carrier {
+  id String @id @default(uuid())
+
+  // Identificador fijo ("estafeta", "dhl", "local").
+  slug String @unique
+
+  nameEs String
+  nameEn String
+
+  // Enlace de rastreo. Si lleva {guia}, se reemplaza por el número de guía
+  // (ej. DHL). Si no lo lleva, el enlace abre la página de rastreo y se le
+  // pide al cliente pegar su número (ej. Estafeta).
+  trackingUrlTemplate String?
+
+  // false = se entrega sin número de guía (entrega local en persona).
+  needsTracking Boolean @default(true)
+
+  isActive Boolean @default(true)
+  position Int     @default(0)
+
+  shipments Shipment[]
+  methods   ShippingMethod[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("carriers")
+}
+
+/// El envío físico de UN pedido o UN apartado (exactamente uno de los dos).
+model Shipment {
+  id String @id @default(uuid())
+
+  // A quién pertenece. @unique → una sola guía por pedido / apartado.
+  // La regla "exactamente uno de los dos" la impone un CHECK en la
+  // migración (Prisma no sabe declararlo aquí).
+  orderId       String?      @unique
+  order         Order?       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reservationId String?      @unique
+  reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  // Estado actual = el del evento más reciente (se recalcula al guardar).
+  status ShipmentStatus @default(PREPARANDO)
+
+  // onDelete: Restrict → no se puede borrar una paquetería con envíos;
+  // se desactiva en su lugar.
+  carrierId      String?
+  carrier        Carrier? @relation(fields: [carrierId], references: [id], onDelete: Restrict)
+  trackingNumber String?
+
+  // Fechas que ve el cliente. shippedAt y deliveredAt se calculan a partir
+  // del historial; la fecha estimada la captura la tienda.
+  shippedAt           DateTime?
+  estimatedDeliveryAt DateTime? @db.Date
+  deliveredAt         DateTime?
+
+  // ── Solo para la tienda (el cliente nunca los ve) ──
+  // Lo que se le pagó a la paquetería, en pesos, para comparar con lo cobrado.
+  labelCost        Int?
+  // Guía en PDF guardada en el bucket PRIVADO "shipping-labels" (lleva la
+  // dirección del cliente, por eso no es público).
+  labelStoragePath String?
+  labelFileName    String?
+  internalNotes    String? @db.Text
+
+  events ShipmentEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@map("shipments")
+}
+
+/// Un cambio de estado del envío, con su fecha (el historial del cliente).
+model ShipmentEvent {
+  id String @id @default(uuid())
+
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  status     ShipmentStatus
+  // Cuándo ocurrió (la tienda puede capturarlo después de que pasó).
+  occurredAt DateTime
+
+  // Nota VISIBLE para el cliente (ej. "Retraso por clima en Monterrey").
+  note String? @db.Text
+
+  // Cuándo se le avisó por correo (null = no se avisó).
+  notifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([shipmentId, occurredAt])
+  @@map("shipment_events")
 }

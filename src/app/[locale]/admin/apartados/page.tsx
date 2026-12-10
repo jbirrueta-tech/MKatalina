@@ -29,12 +29,13 @@
  * nombre del método de envío sale de src/lib/shipping-rates.ts (incluye
  * "Envío internacional DHL Express").
  *
- * CAMBIO DE LA ETAPA 6B — ENVÍO DE LA PIEZA:
- *   En los apartados COMPLETADOS con envío a domicilio aparece "Marcar como
- *   enviado". Despliega ShipmentForm (paquetería + guía + "Avisar al
- *   cliente"); al guardar, shipReservation registra el envío y, si se pidió,
- *   manda el correo "Tu pieza va en camino". Una vez enviado, se muestra la
- *   guía con enlace para rastrear y "Editar guía" para corregirla.
+ * CAMBIO DE LA ETAPA 10 — EL ENVÍO SE GESTIONA EN /admin/envios:
+ *   Se quitó el formulario "Marcar como enviado" de esta tabla. Los
+ *   apartados completados con envío muestran el estado de su envío y el
+ *   enlace "Gestionar envío" a su ficha (/admin/envios/APTD-…), donde se
+ *   capturan paquetería, guía, fechas, costo real, PDF e historial. El
+ *   nombre del método pagado lo trae getAllReservations de la base.
+ *
  * ============================================================================
  */
 
@@ -43,14 +44,9 @@
 import { Fragment, useEffect, useState } from "react";
 import { useLocale } from "next-intl";
 import { toast } from "sonner";
-import {
-  getAllReservations,
-  updateReservationStatus,
-  shipReservation,
-} from "@/actions/admin";
-import { ShipmentForm } from "@/components/admin/ShipmentForm";
-import { carrierLabel, carrierTrackingUrl } from "@/lib/shipping-carriers";
-import { shippingMethodLabel } from "@/lib/shipping-rates";
+import { Link } from "@/i18n/navigation";
+import { getAllReservations, updateReservationStatus } from "@/actions/admin";
+import { shipmentStatusLabel } from "@/lib/shipment-status";
 import { countryName } from "@/lib/countries";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -95,16 +91,8 @@ const COPY = {
     hideAddress: "Ocultar dirección",
     phone: "Tel.",
     notes: "Notas",
-    markShipped: "Marcar como enviado",
-    shipTitle: "Marcar como enviado",
-    editShipTitle: "Editar datos de envío",
-    shippedTag: "Enviado",
-    editTracking: "Editar guía",
-    track: "Rastrear",
-    shipped: "Envío guardado",
-    shippedNotified: "Envío guardado. Le avisamos al cliente por correo.",
-    invalidShipment: "Revisa la paquetería y el número de guía.",
-    notShippable: "Solo se pueden enviar apartados completados con envío a domicilio.",
+    shipmentPending: "Envío sin registrar",
+    manageShipment: "Gestionar envío",
   },
   en: {
     empty: "No reservations yet.",
@@ -128,16 +116,8 @@ const COPY = {
     hideAddress: "Hide address",
     phone: "Phone",
     notes: "Notes",
-    markShipped: "Mark as shipped",
-    shipTitle: "Mark as shipped",
-    editShipTitle: "Edit shipment details",
-    shippedTag: "Shipped",
-    editTracking: "Edit tracking",
-    track: "Track",
-    shipped: "Shipment saved",
-    shippedNotified: "Shipment saved. We emailed the customer.",
-    invalidShipment: "Please check the carrier and tracking number.",
-    notShippable: "Only completed reservations with home delivery can be shipped.",
+    shipmentPending: "Shipment not recorded",
+    manageShipment: "Manage shipment",
   },
 } as const;
 
@@ -149,8 +129,6 @@ export default function AdminReservationsPage() {
   const [items, setItems] = useState<AdminReservation[] | null>(null);
   // Fila con la dirección desplegada (solo una a la vez).
   const [openAddressId, setOpenAddressId] = useState<string | null>(null);
-  // Fila con el formulario de envío desplegado (Etapa 6B).
-  const [shipPanel, setShipPanel] = useState<{ id: string; editing: boolean } | null>(null);
 
   useEffect(() => {
     getAllReservations()
@@ -180,40 +158,6 @@ export default function AdminReservationsPage() {
     }
   };
 
-  /** Guarda el formulario de envío (shipReservation). */
-  const handleShip = async (
-    id: string,
-    shipment: { carrier: string; trackingNumber: string | null },
-    notify: boolean,
-  ): Promise<boolean> => {
-    const res = await shipReservation(id, shipment, notify);
-    if (!res.success) {
-      toast.error(
-        res.error === "invalidShipment"
-          ? t.invalidShipment
-          : res.error === "notShippable"
-            ? t.notShippable
-            : t.error,
-      );
-      return false;
-    }
-    setItems(
-      (cur) =>
-        cur?.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                carrier: shipment.carrier,
-                trackingNumber: shipment.trackingNumber,
-                shippedAt: new Date().toISOString(),
-              }
-            : r,
-        ) ?? cur,
-    );
-    setShipPanel(null);
-    toast.success(notify ? t.shippedNotified : t.shipped);
-    return true;
-  };
 
   const intlLocale = lang === "en" ? "en-US" : "es-MX";
 
@@ -252,9 +196,7 @@ export default function AdminReservationsPage() {
             const isCompleted = r.status === "COMPLETADO";
             const address = r.shippingAddress;
             const addressOpen = openAddressId === r.id && address !== null;
-            const shipOpen = shipPanel?.id === r.id ? shipPanel : null;
             const canShip = isCompleted && r.deliveryMethod === "shipping";
-            const trackingUrl = carrierTrackingUrl(r.carrier, r.trackingNumber);
 
             return (
               <Fragment key={r.id}>
@@ -282,7 +224,7 @@ export default function AdminReservationsPage() {
                     {r.deliveryMethod === "shipping" ? (
                       <div>
                         <div>
-                          {shippingMethodLabel(r.shippingMethodId, lang)}{" "}
+                          {r.shippingMethodLabel}{" "}
                           · {formatPrice(r.shippingCost)}
                         </div>
                         {address && (
@@ -313,43 +255,26 @@ export default function AdminReservationsPage() {
                       </div>
                     )}
 
-                    {/* Envío de la pieza (Etapa 6B) */}
-                    {canShip &&
-                      (r.shippedAt ? (
-                        <div className="mt-1 text-xs text-muted-foreground space-x-2">
-                          <span>
-                            {t.shippedTag} · {carrierLabel(r.carrier, lang)}
-                            {r.trackingNumber && (
-                              <span className="font-mono"> · {r.trackingNumber}</span>
-                            )}
-                          </span>
-                          {trackingUrl && (
-                            <a
-                              href={trackingUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-accent hover:underline"
-                            >
-                              {t.track} ↗
-                            </a>
+                    {/* Envío de la pieza (Etapa 10): estado + enlace a su ficha */}
+                    {canShip && (
+                      <div className="mt-1 text-xs text-muted-foreground space-y-0.5">
+                        <div>
+                          {r.shipmentStatus
+                            ? shipmentStatusLabel(r.shipmentStatus, lang)
+                            : t.shipmentPending}
+                          {r.carrierName && <> · {r.carrierName}</>}
+                          {r.trackingNumber && (
+                            <span className="font-mono"> · {r.trackingNumber}</span>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => setShipPanel({ id: r.id, editing: true })}
-                            className="text-accent hover:underline"
-                          >
-                            {t.editTracking}
-                          </button>
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setShipPanel({ id: r.id, editing: false })}
-                          className="mt-2 h-8 px-3 rounded-md border border-accent text-xs text-accent hover:bg-accent/10"
+                        <Link
+                          href={`/admin/envios/${r.id}`}
+                          className="text-accent hover:underline"
                         >
-                          {t.markShipped}
-                        </button>
-                      ))}
+                          {t.manageShipment} →
+                        </Link>
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-3">
@@ -380,22 +305,6 @@ export default function AdminReservationsPage() {
                   </td>
                 </tr>
 
-                {/* Formulario de envío desplegado debajo de la fila */}
-                {shipOpen && (
-                  <tr className="border-b border-border/60 bg-muted/30">
-                    <td colSpan={8} className="py-4 px-4">
-                      <ShipmentForm
-                        lang={lang}
-                        title={shipOpen.editing ? t.editShipTitle : t.shipTitle}
-                        initialCarrier={r.carrier}
-                        initialTracking={r.trackingNumber}
-                        defaultNotify={!shipOpen.editing}
-                        onSubmit={(shipment, notify) => handleShip(r.id, shipment, notify)}
-                        onCancel={() => setShipPanel(null)}
-                      />
-                    </td>
-                  </tr>
-                )}
 
                 {/* Dirección de envío desplegada debajo de la fila */}
                 {addressOpen && address && (

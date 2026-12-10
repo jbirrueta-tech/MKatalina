@@ -152,6 +152,7 @@ export const RESERVED_TYPE_SLUGS = [
   "privacidad",
   "productos",
   "quienes-somos",
+  "rastreo",
   "recuperar-contrasena",
   "registro",
   "terminos",

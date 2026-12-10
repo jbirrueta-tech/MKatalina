@@ -25,6 +25,10 @@
  *     DHL Express por zona, con el aviso de impuestos de importación.
  *   - La lada sigue al país de entrega mientras el cliente no la cambie.
  *
+ * CAMBIO DE LA ETAPA 10: las tarifas vienen de la base (useShippingConfig)
+ * y dependen del país Y del código postal, igual que en el checkout. Si no
+ * hay ningún método para la dirección, se avisa y no se deja continuar.
+ *
  * TEXTOS: los que ya existían salen de messages (reservation.completeModal y
  * checkoutForm); los nuevos viven en COPY (es/en) dentro de este archivo.
  * ============================================================================
@@ -53,11 +57,12 @@ import {
 } from "@/lib/address";
 import { countryName, dialCode } from "@/lib/countries";
 import {
-  CUSTOMS_NOTICE,
+  customsNoticeText,
   getShippingOptions,
   isInternational,
   type ShippingMethodId,
 } from "@/lib/shipping-rates";
+import { useShippingConfig } from "@/hooks/use-shipping-config";
 import {
   completionShippingCost,
   type CompletionDelivery,
@@ -83,6 +88,8 @@ const COPY = {
     payHint: "Paga con tarjeta de débito/crédito o con tu cuenta PayPal.",
     processing: "Procesando tu pago… no cierres esta ventana.",
     phonePlaceholder: "Número sin lada",
+    noShipping:
+      "Por ahora no tenemos envío disponible para esta dirección. Revisa el país y el código postal, o elige recoger en tienda.",
   },
   en: {
     pickupDescription: "Free · We'll let you know when it's ready",
@@ -100,6 +107,8 @@ const COPY = {
     payHint: "Pay with a debit/credit card or with your PayPal account.",
     processing: "Processing your payment… please don't close this window.",
     phonePlaceholder: "Number without country code",
+    noShipping:
+      "We don't have shipping available for this address yet. Check the country and postal code, or choose store pickup.",
   },
 } as const;
 
@@ -126,7 +135,7 @@ export function CompleteReservationModal({
 
   const [step, setStep] = useState<"details" | "pay">("details");
   const [deliveryMethod, setDeliveryMethod] = useState<"pickup" | "shipping" | null>(null);
-  const [shippingMethodId, setShippingMethodId] = useState<ShippingMethodId>("estandar");
+  const [shippingMethodId, setShippingMethodId] = useState<ShippingMethodId>(""); // "" = el primero disponible
   const [address, setAddress] = useState<DeliveryAddress>(EMPTY_SHIPPING_ADDRESS);
   const [phoneCountryTouched, setPhoneCountryTouched] = useState(false);
   const [errors, setErrors] = useState<AddressErrors>({});
@@ -137,8 +146,12 @@ export function CompleteReservationModal({
   const { subdivisions, isLoading: subdivisionsLoading } = useSubdivisions(address.country);
   const validationOptions = { stateRequired: subdivisions.length > 0 };
 
-  // Métodos de envío para el país de la dirección.
-  const shippingOptions = getShippingOptions(address.country, locale);
+  // Métodos de envío para la dirección (país + CP), con las tarifas de la base.
+  const shippingConfig = useShippingConfig();
+  const shippingOptions = shippingConfig
+    ? getShippingOptions(shippingConfig, address, locale)
+    : [];
+  // undefined = ningún método aplica a esta dirección (o aún cargan).
   const selectedShipping =
     shippingOptions.find((o) => o.id === shippingMethodId) ?? shippingOptions[0];
 
@@ -147,7 +160,7 @@ export function CompleteReservationModal({
     if (!isOpen) {
       setStep("details");
       setDeliveryMethod(null);
-      setShippingMethodId("estandar");
+      setShippingMethodId("");
       setAddress(EMPTY_SHIPPING_ADDRESS);
       setPhoneCountryTouched(false);
       setErrors({});
@@ -176,13 +189,14 @@ export function CompleteReservationModal({
   const delivery = useMemo<CompletionDelivery | null>(() => {
     if (deliveryMethod === "pickup") return { method: "pickup" };
     if (deliveryMethod === "shipping") {
-      return { method: "shipping", shippingMethodId: selectedShipping.id, address };
+      return { method: "shipping", shippingMethodId: selectedShipping?.id ?? "", address };
     }
     return null;
-  }, [deliveryMethod, selectedShipping.id, address]);
+  }, [deliveryMethod, selectedShipping?.id, address]);
 
   // Montos que se MUESTRAN (el servidor los vuelve a calcular al cobrar).
-  const shippingCost = delivery ? completionShippingCost(delivery) : 0;
+  const shippingCost =
+    delivery && shippingConfig ? completionShippingCost(shippingConfig, delivery) : 0;
   const totalNow = reservation.remainingAmount + shippingCost;
 
   /** Cambia un campo de la dirección y borra su error. */
@@ -196,7 +210,6 @@ export function CompleteReservationModal({
         state: "",
         phoneCountry: phoneCountryTouched ? prev.phoneCountry : value,
       }));
-      setShippingMethodId(getShippingOptions(value, locale)[0].id);
       setErrors(({ country: _c, state: _s, neighborhood: _n, postalCode: _p, ...rest }) => rest);
       return;
     }
@@ -232,6 +245,10 @@ export function CompleteReservationModal({
       setErrors(found);
       if (Object.keys(found).length > 0) {
         toast.error(copy.fixErrors);
+        return;
+      }
+      if (!selectedShipping) {
+        toast.error(copy.noShipping);
         return;
       }
     }
@@ -454,15 +471,21 @@ export function CompleteReservationModal({
                           label={option.label}
                           description={option.description}
                           price={formatPrice(option.price)}
-                          selected={selectedShipping.id === option.id}
+                          selected={selectedShipping?.id === option.id}
                           onSelect={() => setShippingMethodId(option.id)}
                         />
                       ))}
                     </div>
-                    {isInternational(address.country) && (
+                    {shippingConfig && shippingOptions.length === 0 && (
+                      <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <Info className="h-4 w-4 flex-shrink-0 text-accent mt-0.5" aria-hidden="true" />
+                        <span>{copy.noShipping}</span>
+                      </p>
+                    )}
+                    {shippingConfig && isInternational(address.country) && (
                       <p className="flex items-start gap-2 text-xs text-muted-foreground">
                         <Info className="h-4 w-4 flex-shrink-0 text-accent" aria-hidden="true" />
-                        <span>{CUSTOMS_NOTICE[lang]}</span>
+                        <span>{customsNoticeText(shippingConfig, lang)}</span>
                       </p>
                     )}
                   </div>
@@ -500,7 +523,7 @@ export function CompleteReservationModal({
                   ) : (
                     <>
                       <p className="font-medium">
-                        {selectedShipping.label} · {formatPrice(selectedShipping.price)}
+                        {selectedShipping?.label} · {formatPrice(selectedShipping?.price ?? 0)}
                       </p>
                       <p>
                         {address.firstName} {address.lastName} · +{dialCode(address.phoneCountry)}{" "}

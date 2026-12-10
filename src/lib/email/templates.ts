@@ -10,10 +10,10 @@
  *    reservationDepositEmail      → anticipo del 20% pagado (apartado creado).
  *    reservationCompletedEmail    → apartado liquidado (80% + envío).
  *
- *  Etapa 6B (avisos de envío, los dispara el admin desde el panel):
- *    shipmentEmail                → pedido o pieza de apartado ENVIADO, con
- *                                   paquetería, guía y botón para rastrear.
- *    orderDeliveredEmail          → pedido ENTREGADO.
+ *  Etapa 10 (avisos de envío, los dispara la tienda desde /admin/envios):
+ *    shipmentUpdateEmail          → cada cambio de estado del envío de un
+ *                                   pedido o apartado (reemplaza a los dos
+ *                                   correos de envío de la Etapa 6B).
  *
  *  Cada función recibe datos SIMPLES (no filas de Prisma) y devuelve
  *  { subject, html, text }. No consultan la base ni envían nada: eso lo hace
@@ -418,198 +418,199 @@ export function reservationCompletedEmail(
   };
 }
 
-/* ═════════════════════ 4) ENVIADO (pedido o apartado) ═════════════════════ */
+/* ═══════════════ 4) ACTUALIZACIÓN DEL ENVÍO (pedido o apartado) ═══════════════
+ * Etapa 10: un solo correo para CADA cambio de estado del envío (Preparando,
+ * Enviado, En tránsito, En reparto, Entregado o Incidencia). Reemplaza a los
+ * dos correos de la Etapa 6B ("va en camino" y "fue entregado"), que solo
+ * cubrían dos momentos.
+ *
+ * Siempre lleva el estado, la nota que escribió la tienda (si hay) y el botón
+ * a la página pública de rastreo (/rastreo), que funciona aunque el cliente
+ * haya comprado como invitado. Según el estado agrega la paquetería y la
+ * guía, la fecha estimada, la dirección (al enviarse) o la invitación a
+ * reseñar (al entregarse).
+ */
 
-export interface ShipmentEmailData {
+export interface ShipmentUpdateEmailData {
   /** "order" = pedido del carrito; "reservation" = pieza de un apartado. */
   kind: "order" | "reservation";
   id: string;
   firstName: string | null;
-  /** Productos que van en el paquete (nombre × cantidad). */
+  status: "PREPARANDO" | "ENVIADO" | "EN_TRANSITO" | "EN_REPARTO" | "ENTREGADO" | "INCIDENCIA";
+  /** Nota de la tienda para el cliente (ej. "Retraso por clima"). */
+  note: string | null;
+  /** Productos del paquete (nombre × cantidad). */
   items: { name: string; quantity: number }[];
   /** Nombre visible de la paquetería (ya en el idioma del correo). */
-  carrierName: string;
-  /** null en entrega local. */
+  carrierName: string | null;
   trackingNumber: string | null;
-  /** Enlace para rastrear (null si no hay). */
-  trackingUrl: string | null;
+  /** Enlace a la paquetería (null si no hay). */
+  carrierTrackingUrl: string | null;
   /** true si el cliente debe pegar la guía en la página de la paquetería. */
   pasteNumber: boolean;
+  /** Fecha estimada ya formateada en el idioma del correo. */
+  estimatedDelivery: string | null;
   address: EmailAddress | null;
-  /** Enlace a su cuenta (Mis pedidos / Mis apartados), si tiene cuenta. */
-  accountUrl: string | null;
+  /** Página pública de seguimiento de la tienda (/rastreo?pedido=…). */
+  trackingPageUrl: string;
 }
 
-const SHIPPED_TEXT = {
+const UPDATE_TEXT = {
   es: {
-    subject: (kind: "order" | "reservation", id: string) =>
-      kind === "order"
-        ? `Tu pedido ${id} va en camino · MKatalina`
-        : `Tu pieza del apartado ${id} va en camino · MKatalina`,
-    preheader: "Tu paquete ya salió. Aquí está tu número de guía.",
-    title: "¡Tu pedido va en camino!",
-    titleReservation: "¡Tu pieza va en camino!",
-    intro: "Ya enviamos tu paquete. Estos son los datos para que le des seguimiento:",
-    introLocal: "Tu pedido va en camino con nuestro repartidor en Mazatlán. Te contactaremos si hace falta coordinar la entrega.",
+    subject: {
+      PREPARANDO: (id: string) => `Estamos preparando tu pedido ${id} · MKatalina`,
+      ENVIADO: (id: string) => `Tu pedido ${id} va en camino · MKatalina`,
+      EN_TRANSITO: (id: string) => `Tu pedido ${id} está en tránsito · MKatalina`,
+      EN_REPARTO: (id: string) => `Tu pedido ${id} sale hoy a entrega · MKatalina`,
+      ENTREGADO: (id: string) => `Tu pedido ${id} fue entregado · MKatalina`,
+      INCIDENCIA: (id: string) => `Novedad en el envío de tu pedido ${id} · MKatalina`,
+    },
+    title: {
+      PREPARANDO: "Estamos preparando tu pedido",
+      ENVIADO: "¡Tu pedido va en camino!",
+      EN_TRANSITO: "Tu pedido está en tránsito",
+      EN_REPARTO: "¡Tu pedido sale hoy a entrega!",
+      ENTREGADO: "¡Tu pedido fue entregado!",
+      INCIDENCIA: "Hay una novedad con tu envío",
+    },
+    intro: {
+      PREPARANDO: "Ya estamos empacando tus piezas con mucho cuidado. Te avisaremos en cuanto salgan.",
+      ENVIADO: "Ya enviamos tu paquete. Estos son los datos para que le des seguimiento:",
+      EN_TRANSITO: "Tu paquete va avanzando hacia su destino.",
+      EN_REPARTO: "La paquetería ya lo tiene en ruta de entrega. Procura que alguien pueda recibirlo.",
+      ENTREGADO: "Nos da mucho gusto que tus piezas ya estén contigo. Cada una está hecha a mano con mucho cariño; esperamos que las disfrutes.",
+      INCIDENCIA: "La paquetería reportó una novedad con tu envío. Lo estamos revisando; si necesitamos algo de ti, te escribiremos.",
+    },
+    preheader: "Hay una actualización del envío de tu pedido.",
     number: (kind: "order" | "reservation") =>
       kind === "order" ? "Número de pedido" : "Número de apartado",
+    noteLabel: "Mensaje de la tienda",
     carrier: "Paquetería",
     tracking: "Número de guía",
-    track: "Rastrear mi paquete",
+    estimated: "Entrega estimada",
+    carrierButton: "Rastrear en la paquetería",
     paste: "En la página de la paquetería, copia y pega tu número de guía para ver dónde va tu paquete.",
     contents: "Contenido del paquete",
     shipTo: "Dirección de entrega",
-    account: "Ver en mi cuenta",
+    trackingPage: "Ver el seguimiento",
+    review: "Si te gustaron, nos ayudaría muchísimo que dejes una reseña en la página del producto. Y si algo no está bien, responde a este correo y lo resolvemos.",
   },
   en: {
-    subject: (kind: "order" | "reservation", id: string) =>
-      kind === "order"
-        ? `Your order ${id} is on its way · MKatalina`
-        : `Your piece from reservation ${id} is on its way · MKatalina`,
-    preheader: "Your package has shipped. Here's your tracking number.",
-    title: "Your order is on its way!",
-    titleReservation: "Your piece is on its way!",
-    intro: "Your package has shipped. Here are the details to track it:",
-    introLocal: "Your order is on its way with our courier in Mazatlán. We'll contact you if we need to coordinate the delivery.",
+    subject: {
+      PREPARANDO: (id: string) => `We're preparing your order ${id} · MKatalina`,
+      ENVIADO: (id: string) => `Your order ${id} is on its way · MKatalina`,
+      EN_TRANSITO: (id: string) => `Your order ${id} is in transit · MKatalina`,
+      EN_REPARTO: (id: string) => `Your order ${id} is out for delivery · MKatalina`,
+      ENTREGADO: (id: string) => `Your order ${id} was delivered · MKatalina`,
+      INCIDENCIA: (id: string) => `Update on the delivery of your order ${id} · MKatalina`,
+    },
+    title: {
+      PREPARANDO: "We're preparing your order",
+      ENVIADO: "Your order is on its way!",
+      EN_TRANSITO: "Your order is in transit",
+      EN_REPARTO: "Your order is out for delivery!",
+      ENTREGADO: "Your order was delivered!",
+      INCIDENCIA: "There's an update on your delivery",
+    },
+    intro: {
+      PREPARANDO: "We're carefully packing your pieces. We'll let you know as soon as they ship.",
+      ENVIADO: "Your package has shipped. Here are the details to track it:",
+      EN_TRANSITO: "Your package is moving toward its destination.",
+      EN_REPARTO: "The carrier has it out for delivery. Please make sure someone can receive it.",
+      ENTREGADO: "We're so happy your pieces are with you. Each one is handmade with care; we hope you enjoy them.",
+      INCIDENCIA: "The carrier reported an issue with your delivery. We're looking into it and will write to you if we need anything.",
+    },
+    preheader: "There's an update on your order's delivery.",
     number: (kind: "order" | "reservation") =>
       kind === "order" ? "Order number" : "Reservation number",
+    noteLabel: "Message from the store",
     carrier: "Carrier",
     tracking: "Tracking number",
-    track: "Track my package",
+    estimated: "Estimated delivery",
+    carrierButton: "Track with the carrier",
     paste: "On the carrier's page, copy and paste your tracking number to see where your package is.",
     contents: "Package contents",
     shipTo: "Delivery address",
-    account: "View in my account",
+    trackingPage: "View tracking",
+    review: "If you love them, a review on the product page would help us a lot. And if anything isn't right, just reply to this email and we'll fix it.",
   },
 } as const;
 
-export function shipmentEmail(
-  data: ShipmentEmailData,
+export function shipmentUpdateEmail(
+  data: ShipmentUpdateEmailData,
   locale: EmailLocale,
   siteUrl: string,
 ): RenderedEmail {
-  const t = SHIPPED_TEXT[locale];
-  const isLocal = data.trackingNumber === null;
-  const title = data.kind === "order" ? t.title : t.titleReservation;
+  const t = UPDATE_TEXT[locale];
+  const status = data.status;
+  const title = t.title[status];
+  const delivered = status === "ENTREGADO";
+  // Datos de la paquetería: desde que sale hasta antes de entregarse.
+  const showCarrier = status !== "PREPARANDO" && !delivered && data.carrierName;
 
-  const details =
-    `<strong>${escapeHtml(t.number(data.kind))}:</strong> ${escapeHtml(data.id)}<br>` +
-    `<strong>${escapeHtml(t.carrier)}:</strong> ${escapeHtml(data.carrierName)}` +
-    (data.trackingNumber
-      ? `<br><strong>${escapeHtml(t.tracking)}:</strong> <span style="font-family:monospace;font-size:16px;">${escapeHtml(data.trackingNumber)}</span>`
-      : "");
+  const details = [
+    `<strong>${escapeHtml(t.number(data.kind))}:</strong> ${escapeHtml(data.id)}`,
+    showCarrier ? `<strong>${escapeHtml(t.carrier)}:</strong> ${escapeHtml(data.carrierName)}` : "",
+    showCarrier && data.trackingNumber
+      ? `<strong>${escapeHtml(t.tracking)}:</strong> <span style="font-family:monospace;font-size:16px;">${escapeHtml(data.trackingNumber)}</span>`
+      : "",
+    !delivered && data.estimatedDelivery
+      ? `<strong>${escapeHtml(t.estimated)}:</strong> ${escapeHtml(data.estimatedDelivery)}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("<br>");
 
   const body = [
     heading(title),
     paragraph(escapeHtml(greeting(data.firstName, locale))),
-    paragraph(escapeHtml(isLocal ? t.introLocal : t.intro)),
+    paragraph(escapeHtml(t.intro[status])),
+    data.note ? label(t.noteLabel) + paragraph(escapeHtml(data.note)) : "",
     paragraph(details),
-    data.trackingUrl ? button(t.track, data.trackingUrl) : "",
-    data.trackingUrl && data.pasteNumber ? paragraph(escapeHtml(t.paste), { muted: true }) : "",
+    button(t.trackingPage, data.trackingPageUrl),
+    showCarrier && data.carrierTrackingUrl
+      ? paragraph(
+          `<a href="${escapeHtml(data.carrierTrackingUrl)}" style="color:inherit;">${escapeHtml(t.carrierButton)} ↗</a>`,
+        )
+      : "",
+    showCarrier && data.carrierTrackingUrl && data.pasteNumber
+      ? paragraph(escapeHtml(t.paste), { muted: true })
+      : "",
     label(t.contents),
-    paragraph(
-      data.items
-        .map((i) => `${escapeHtml(i.name)} × ${i.quantity}`)
-        .join("<br>"),
-    ),
-    data.address ? label(t.shipTo) + infoBox(addressLines(data.address, locale)) : "",
-    data.accountUrl ? button(t.account, data.accountUrl) : "",
+    paragraph(data.items.map((i) => `${escapeHtml(i.name)} × ${i.quantity}`).join("<br>")),
+    status === "ENVIADO" && data.address
+      ? label(t.shipTo) + infoBox(addressLines(data.address, locale))
+      : "",
+    delivered ? paragraph(escapeHtml(t.review), { muted: true }) : "",
   ].join("");
 
   const text = [
     title,
     "",
     greeting(data.firstName, locale),
-    isLocal ? t.introLocal : t.intro,
+    t.intro[status],
+    data.note ? `\n${t.noteLabel}: ${data.note}` : "",
     "",
     `${t.number(data.kind)}: ${data.id}`,
-    `${t.carrier}: ${data.carrierName}`,
-    data.trackingNumber ? `${t.tracking}: ${data.trackingNumber}` : "",
-    data.trackingUrl ? `${t.track}: ${data.trackingUrl}` : "",
-    data.trackingUrl && data.pasteNumber ? t.paste : "",
+    showCarrier ? `${t.carrier}: ${data.carrierName}` : "",
+    showCarrier && data.trackingNumber ? `${t.tracking}: ${data.trackingNumber}` : "",
+    !delivered && data.estimatedDelivery ? `${t.estimated}: ${data.estimatedDelivery}` : "",
+    `${t.trackingPage}: ${data.trackingPageUrl}`,
+    showCarrier && data.carrierTrackingUrl ? `${t.carrierButton}: ${data.carrierTrackingUrl}` : "",
+    showCarrier && data.carrierTrackingUrl && data.pasteNumber ? t.paste : "",
     "",
     `${t.contents}:`,
     ...data.items.map((i) => `- ${i.name} × ${i.quantity}`),
-    ...(data.address ? ["", `${t.shipTo}:`, ...addressLines(data.address, locale)] : []),
-    data.accountUrl ? `\n${t.account}: ${data.accountUrl}` : "",
+    ...(status === "ENVIADO" && data.address
+      ? ["", `${t.shipTo}:`, ...addressLines(data.address, locale)]
+      : []),
+    delivered ? `\n${t.review}` : "",
   ]
     .filter((line, index, all) => line !== "" || all[index - 1] !== "")
     .join("\n");
 
   return {
-    subject: t.subject(data.kind, data.id),
-    html: renderLayout({ locale, siteUrl, preheader: t.preheader, bodyHtml: body }),
-    text,
-  };
-}
-
-/* ═══════════════════════════ 5) PEDIDO ENTREGADO ═══════════════════════════ */
-
-export interface DeliveredEmailData {
-  id: string;
-  firstName: string | null;
-  items: { name: string; quantity: number }[];
-  /** Enlace a Mis pedidos (si compró con cuenta). */
-  accountUrl: string | null;
-}
-
-const DELIVERED_TEXT = {
-  es: {
-    subject: (id: string) => `Tu pedido ${id} fue entregado · MKatalina`,
-    preheader: "Esperamos que disfrutes tus piezas.",
-    title: "¡Tu pedido fue entregado!",
-    intro: "Nos da mucho gusto que tus piezas ya estén contigo. Cada una está hecha a mano con mucho cariño; esperamos que las disfrutes.",
-    number: "Número de pedido",
-    contents: "Tu pedido",
-    review: "Si te gustaron, nos ayudaría muchísimo que dejes una reseña en la página del producto. Y si algo no está bien, responde a este correo y lo resolvemos.",
-    account: "Ver mis pedidos",
-  },
-  en: {
-    subject: (id: string) => `Your order ${id} was delivered · MKatalina`,
-    preheader: "We hope you enjoy your pieces.",
-    title: "Your order was delivered!",
-    intro: "We're so happy your pieces are with you. Each one is handmade with care; we hope you enjoy them.",
-    number: "Order number",
-    contents: "Your order",
-    review: "If you love them, a review on the product page would help us a lot. And if anything isn't right, just reply to this email and we'll fix it.",
-    account: "View my orders",
-  },
-} as const;
-
-export function orderDeliveredEmail(
-  data: DeliveredEmailData,
-  locale: EmailLocale,
-  siteUrl: string,
-): RenderedEmail {
-  const t = DELIVERED_TEXT[locale];
-
-  const body = [
-    heading(t.title),
-    paragraph(escapeHtml(greeting(data.firstName, locale))),
-    paragraph(escapeHtml(t.intro)),
-    paragraph(`<strong>${escapeHtml(t.number)}:</strong> ${escapeHtml(data.id)}`),
-    label(t.contents),
-    paragraph(data.items.map((i) => `${escapeHtml(i.name)} × ${i.quantity}`).join("<br>")),
-    paragraph(escapeHtml(t.review), { muted: true }),
-    data.accountUrl ? button(t.account, data.accountUrl) : "",
-  ].join("");
-
-  const text = [
-    t.title,
-    "",
-    greeting(data.firstName, locale),
-    t.intro,
-    "",
-    `${t.number}: ${data.id}`,
-    `${t.contents}:`,
-    ...data.items.map((i) => `- ${i.name} × ${i.quantity}`),
-    "",
-    t.review,
-    data.accountUrl ? `${t.account}: ${data.accountUrl}` : "",
-  ].join("\n");
-
-  return {
-    subject: t.subject(data.id),
+    subject: t.subject[status](data.id),
     html: renderLayout({ locale, siteUrl, preheader: t.preheader, bodyHtml: body }),
     text,
   };

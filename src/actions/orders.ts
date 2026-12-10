@@ -6,10 +6,12 @@
  *  getMyOrders  → lista los pedidos del usuario actual (para "Mis pedidos").
  *  getOrderById → un pedido completo, solo si es del usuario (detalle).
  *
- *  ETAPA 7: getOrderById devuelve también el país de entrega.
+ *  ETAPA 10: el seguimiento sale de la tabla shipments. getOrderById devuelve
+ *  el envío en su forma PÚBLICA (estado, paquetería, guía, fechas e
+ *  historial; nunca el costo real ni las notas internas) y getMyOrders el
+ *  estado del envío para la lista.
  *
- *  ETAPA 6B: getOrderById devuelve también los datos de envío (paquetería,
- *  número de guía, fechas de envío y entrega) para mostrarlos en el detalle.
+ *  ETAPA 7: getOrderById devuelve también el país de entrega.
  *
  *  CAMBIO DE LA ETAPA 3C — SE ELIMINÓ createOrder:
  *    Era de la época del pago simulado: creaba un pedido marcado como PAGADO
@@ -29,6 +31,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { getOptionalUser } from "@/lib/auth";
+import { toPublicShipment } from "@/lib/shipments-db";
 
 // ── Tipos de salida para la lista (no exportados; la página usa ReturnType) ──
 interface OrderListItem {
@@ -44,6 +47,8 @@ interface OrderSummary {
   status: string;
   total: number;
   items: OrderListItem[];
+  /** Estado del envío (Etapa 10); null = aún no se registra. */
+  shipmentStatus: string | null;
 }
 
 /**
@@ -57,7 +62,7 @@ export async function getMyOrders(): Promise<OrderSummary[]> {
   const rows = await prisma.order.findMany({
     where: { profileId: user.id },
     orderBy: { createdAt: "desc" },
-    include: { items: true },
+    include: { items: true, shipment: { select: { status: true } } },
   });
 
   return rows.map((order) => ({
@@ -71,6 +76,7 @@ export async function getMyOrders(): Promise<OrderSummary[]> {
       quantity: item.quantity,
       lineTotal: item.lineTotal,
     })),
+    shipmentStatus: order.shipment?.status ?? null,
   }));
 }
 
@@ -86,7 +92,7 @@ export async function getOrderById(orderId: string) {
   const order = await prisma.order.findFirst({
     // findFirst con profileId = user.id: si el pedido no es suyo, no lo trae.
     where: { id: orderId, profileId: user.id },
-    include: { items: true },
+    include: { items: true, shipment: { include: { carrier: true, events: true } } },
   });
 
   if (!order) return null;
@@ -112,11 +118,8 @@ export async function getOrderById(orderId: string) {
     notes: order.notes,
     shippingLabel: order.shippingLabel,
     shippingCost: order.shippingCost,
-    // Seguimiento del envío (Etapa 6B)
-    carrier: order.carrier,
-    trackingNumber: order.trackingNumber,
-    shippedAt: order.shippedAt ? order.shippedAt.toISOString() : null,
-    deliveredAt: order.deliveredAt ? order.deliveredAt.toISOString() : null,
+    // Seguimiento del envío (Etapa 10): solo datos públicos.
+    shipment: order.shipment ? toPublicShipment(order.shipment) : null,
     // Montos
     subtotal: order.subtotal,
     total: order.total,
