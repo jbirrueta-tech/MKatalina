@@ -35,6 +35,7 @@ import { contactContent } from "@/data/static-content";
 import { getLocalized } from "@/lib/i18n-helpers";
 import { routing, type Locale } from "@/i18n/routing";
 import { localizedAlternates } from "@/lib/seo";
+import { getSiteSettings } from "@/lib/site-settings";
 
 /* ─── SVGs INLINE DE REDES SOCIALES ─────────────────────────────────────
  *
@@ -200,11 +201,33 @@ export default async function ContactPage() {
     ),
   };
 
-  /* ─── Datos NO localizados ─── */
-  const { email, phone, phoneDisplay, address, social } =
-    contactContent.details;
-  const hoursText = getLocalized(contactContent.details.hours, locale);
-  const country = getLocalized(address.country, locale);
+  /*
+   * Datos de contacto, desde la base (/admin/identidad). Lo que esté vacío
+   * en el panel cae al valor de respaldo, que es el que este archivo mostraba
+   * antes: así la página nunca queda sin correo ni sin dirección.
+   */
+  const settings = await getSiteSettings();
+  const email = settings.raw("contact.email");
+  const phone = settings.raw("contact.phone");
+  const phoneDisplay = settings.raw("contact.phoneDisplay");
+  const hoursText = settings.get("contact.hours", locale);
+  const country = settings.get("address.country", locale);
+  const address = {
+    street: settings.raw("address.street"),
+    neighborhood: settings.raw("address.neighborhood"),
+    city: settings.raw("address.city"),
+    postalCode: settings.raw("address.postalCode"),
+  };
+  const social = {
+    instagram: {
+      handle: settings.raw("social.instagram.handle"),
+      url: settings.raw("social.instagram.url"),
+    },
+    facebook: {
+      handle: settings.raw("social.facebook.handle"),
+      url: settings.raw("social.facebook.url"),
+    },
+  };
 
   return (
     <>

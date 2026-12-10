@@ -45,7 +45,14 @@ import type { StoreType } from "@/lib/storefront-taxonomies";
  * clave de traducción, así que un tipo nuevo creado en el panel no aparecía
  * en el menú.
  */
-export function Header({ types = [] }: { types?: StoreType[] }) {
+export function Header({
+  types = [],
+  logoUrl = null,
+}: {
+  types?: StoreType[];
+  /** Logotipo subido en /admin/identidad, o null para usar el dibujado. */
+  logoUrl?: string | null;
+}) {
   const tNav = useTranslations("nav");
   const tHeader = useTranslations("header");
 
@@ -143,7 +150,7 @@ export function Header({ types = [] }: { types?: StoreType[] }) {
                 aria-label={`MKatalina — ${tNav("home")}`}
                 className="inline-block transition-opacity hover:opacity-70"
               >
-                <Logo size={isScrolled ? "sm" : "md"} />
+                <Logo imageUrl={logoUrl} size={isScrolled ? "sm" : "md"} />
               </Link>
             </div>
 

@@ -33,6 +33,7 @@ import { playfair, dmSans } from "@/lib/fonts";
 import { Toaster } from "@/components/ui/sonner";
 import { Header } from "@/components/layout/Header";
 import { getStoreTypes } from "@/lib/storefront-taxonomies";
+import { getSiteSettings } from "@/lib/site-settings";
 import { Footer } from "@/components/layout/Footer";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CatalogProvider } from "@/components/providers/CatalogProvider";
@@ -91,6 +92,15 @@ export async function generateMetadata({
    */
   const canonicalUrl = `${SITE_URL}/${locale}`;
 
+  /*
+   * Imagen al compartir y favicon, desde /admin/identidad. Si no se
+   * subieron, se usan los archivos del proyecto: la imagen por omisión y el
+   * favicon de /src/app, que Next.js toma solo.
+   */
+  const settings = await getSiteSettings();
+  const ogImage = settings.raw("brand.ogImage") || OG_DEFAULT_IMAGE;
+  const faviconUrl = settings.raw("brand.favicon");
+
   // OpenGraph espera códigos como "es_MX" / "en_US".
   const openGraphLocale = locale === "es" ? "es_MX" : "en_US";
 
@@ -147,7 +157,7 @@ export async function generateMetadata({
       description: SITE_DESCRIPTION,
       images: [
         {
-          url: OG_DEFAULT_IMAGE,
+          url: ogImage,
           width: 1200,
           height: 630,
           alt: `${SITE_NAME} — ${locale === "es" ? "Joyería artesanal mexicana" : "Mexican handcrafted jewelry"}`,
@@ -159,12 +169,16 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: `${SITE_NAME} — ${locale === "es" ? "Joyería artesanal mexicana" : "Mexican handcrafted jewelry"}`,
       description: SITE_DESCRIPTION,
-      images: [OG_DEFAULT_IMAGE],
+      images: [ogImage],
       // Solo se declara la cuenta si la tienda de verdad tiene una (hoy
       // TWITTER_HANDLE es null: no hay cuenta de X). Antes se publicaba un
       // handle inventado como autor del sitio.
       ...(TWITTER_HANDLE ? { creator: TWITTER_HANDLE, site: TWITTER_HANDLE } : {}),
     },
+
+    // Si se subió un favicon en el panel, manda ese; si no, Next.js usa el
+    // archivo del proyecto.
+    ...(faviconUrl ? { icons: { icon: faviconUrl } } : {}),
 
     robots: {
       index: true,
@@ -201,11 +215,27 @@ export default async function LocaleLayout({
   // storeTypes = los tipos ACTIVOS de la base, con su nombre ya en este
   // idioma: son las entradas del menú y del menú móvil, y también las usan
   // los componentes de cliente que necesiten la lista (ver CatalogProvider).
-  const [messages, catalog, storeTypes] = await Promise.all([
+  const [messages, catalog, storeTypes, settings] = await Promise.all([
     getMessages(),
     getActiveProducts(),
     getStoreTypes(locale),
+    getSiteSettings(),
   ]);
+
+  // Datos de la tienda para los buscadores (correo, teléfono, dirección,
+  // logotipo y cuentas oficiales), desde /admin/identidad.
+  const organizationData = {
+    email: settings.raw("contact.email"),
+    telephone: settings.raw("contact.phone"),
+    street: settings.raw("address.street"),
+    city: settings.raw("address.city"),
+    postalCode: settings.raw("address.postalCode"),
+    logoUrl: settings.raw("brand.logo") || OG_DEFAULT_IMAGE,
+    sameAs: [
+      settings.raw("social.instagram.url"),
+      settings.raw("social.facebook.url"),
+    ].filter((url) => url.length > 0),
+  };
 
   return (
     <html lang={locale}>
@@ -220,10 +250,10 @@ export default async function LocaleLayout({
            */}
           <CatalogProvider products={catalog} types={storeTypes}>
             {/* Structured data global */}
-            <JsonLd data={organizationSchema()} />
+            <JsonLd data={organizationSchema(organizationData)} />
             <JsonLd data={websiteSchema()} />
 
-            <Header types={storeTypes} />
+            <Header types={storeTypes} logoUrl={settings.raw("brand.logo") || null} />
             <main>{children}</main>
             <Footer />
             <Toaster />

@@ -674,3 +674,41 @@ model Material {
 
   @@map("materials")
 }
+
+/**
+ * SiteSetting — los datos del sitio que el panel puede cambiar.
+ *
+ * Una fila por dato, identificada por su clave ("contact.email",
+ * "brand.logo"…). Las claves, sus etiquetas y sus valores de respaldo viven
+ * en src/lib/site-settings.ts.
+ *
+ * POR QUÉ UNA TABLA GENÉRICA Y NO UNA COLUMNA POR DATO
+ * Son datos de naturalezas distintas (correo, teléfono, horarios, redes,
+ * imágenes) y la lista va a crecer conforme se hagan editables más partes
+ * del sitio. Con una fila por clave, agregar un dato nuevo no necesita
+ * migración: basta declararlo en site-settings.ts.
+ *
+ * value / valueEn: el valor único, o la versión en español y en inglés de
+ * los datos bilingües (los horarios, por ejemplo). Para los que no son
+ * bilingües solo se usa `value`.
+ *
+ * SI UNA FILA NO EXISTE O ESTÁ VACÍA, el sitio usa el valor de respaldo del
+ * código, así que nunca queda un hueco por un borrado accidental.
+ */
+model SiteSetting {
+  key   String @id
+  value String @default("")
+
+  /** Solo en los datos bilingües; en los demás queda vacío. */
+  valueEn String @default("")
+
+  /**
+   * Solo en las imágenes: ruta del archivo en el bucket, para poder borrar
+   * el anterior cuando se reemplaza.
+   */
+  storagePath String?
+
+  updatedAt DateTime @updatedAt
+
+  @@map("site_settings")
+}

@@ -53,7 +53,23 @@ type JsonLdObject = Record<string, unknown>;
  *
  * Cambios: email + sameAs URLs actualizados al rebrand.
  */
-export function organizationSchema(): JsonLdObject {
+/**
+ * Datos de la organización para buscadores.
+ *
+ * Recibe los datos del sitio ya resueltos (correo, teléfono, dirección y
+ * logotipo) en lugar de tenerlos escritos aquí: antes esta función publicaba
+ * una dirección y un teléfono fijos que podían no coincidir con los de la
+ * página de contacto.
+ */
+export function organizationSchema(data: {
+  email: string;
+  telephone: string;
+  street: string;
+  city: string;
+  postalCode: string;
+  logoUrl: string;
+  sameAs: string[];
+}): JsonLdObject {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -62,25 +78,26 @@ export function organizationSchema(): JsonLdObject {
     url: SITE_URL,
     logo: {
       "@type": "ImageObject",
-      url: absoluteUrl("/og-default.svg"),
+      url: data.logoUrl,
       width: 1200,
       height: 630,
     },
     description: SITE_DESCRIPTION,
     address: {
       "@type": "PostalAddress",
-      streetAddress: "Av. del Mar 1234, Local 7",
-      addressLocality: "Mazatlán",
-      addressRegion: "Sinaloa",
-      postalCode: "82000",
+      streetAddress: data.street,
+      // La ciudad llega como "Mazatlán, Sinaloa"; se separa en ciudad y
+      // estado, que es lo que esperan los buscadores.
+      addressLocality: data.city.split(",")[0]?.trim() ?? data.city,
+      addressRegion: data.city.split(",")[1]?.trim() ?? "",
+      postalCode: data.postalCode,
       addressCountry: "MX",
     },
     contactPoint: {
       "@type": "ContactPoint",
-      telephone: "+52-669-123-4567",
+      telephone: data.telephone,
       contactType: "customer service",
-      // Email actualizado al rebrand
-      email: "maria.katalina@mkatalina.com",
+      email: data.email,
       areaServed: "MX",
       availableLanguage: ["es", "en"],
     },
@@ -89,10 +106,8 @@ export function organizationSchema(): JsonLdObject {
      * Si los handles reales son diferentes en redes (ej. @mkatalinajoyeria
      * por longitud), ajustar aquí.
      */
-    sameAs: [
-      "https://instagram.com/mkatalina.mx",
-      "https://facebook.com/mkatalina.mx",
-    ],
+    // Las cuentas oficiales, desde /admin/identidad.
+    sameAs: data.sameAs,
   };
 }
 
