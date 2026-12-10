@@ -103,6 +103,8 @@ interface DbProductRow {
   images: DbImageRow[];
   /** Su tipo, para el enlace a la sección y su etiqueta bilingüe. */
   type?: DbTypeRow | null;
+  /** Su colección, si tiene (es opcional: hay piezas "sin colección"). */
+  collection?: { slug: string; nameEs: string; nameEn: string } | null;
   /** Sus materiales y colores reales (una pieza puede tener varios). */
   materials?: { slug: string; nameEs: string; nameEn: string }[];
   colors?: { slug: string; nameEs: string; nameEn: string; hex: string | null }[];
@@ -116,6 +118,7 @@ interface DbProductRow {
 const withImages = {
   images: { orderBy: { position: "asc" as const } },
   type: { select: { slug: true, nameEs: true, nameEn: true } },
+  collection: { select: { slug: true, nameEs: true, nameEn: true } },
   // Varios materiales y colores por pieza: son los que usan los filtros del
   // catálogo y la ficha. La columna de texto `material`/`color` es legado.
   materials: {
@@ -169,6 +172,10 @@ function toProduct(row: DbProductRow, blocked: number = 0): Product {
       name: { es: c.nameEs, en: c.nameEn },
       hex: c.hex,
     })),
+    collectionSlug: row.collection?.slug,
+    collectionName: row.collection
+      ? { es: row.collection.nameEs, en: row.collection.nameEn }
+      : undefined,
     typeSlug: row.type?.slug,
     typeName: row.type ? { es: row.type.nameEs, en: row.type.nameEn } : undefined,
     href: `/productos/${row.slug}`,
@@ -285,6 +292,26 @@ export const getProductsByTypeSlug = cache(
     const [rows, blocked] = await Promise.all([
       prisma.product.findMany({
         where: { ...VISIBLE_IN_STORE, type: { slug: typeSlug } },
+        include: withImages,
+        orderBy: { createdAt: "desc" },
+      }),
+      getBlockedUnits(),
+    ]);
+    return rows.map((row) => toProduct(row, blocked.get(row.slug)));
+  },
+);
+
+/**
+ * Productos visibles de una COLECCIÓN, por su slug.
+ *
+ * La usa la página /colecciones/[slug]. Una pieza puede no tener colección,
+ * y entonces no aparece en ninguna.
+ */
+export const getProductsByCollectionSlug = cache(
+  async (collectionSlug: string): Promise<Product[]> => {
+    const [rows, blocked] = await Promise.all([
+      prisma.product.findMany({
+        where: { ...VISIBLE_IN_STORE, collection: { slug: collectionSlug } },
         include: withImages,
         orderBy: { createdAt: "desc" },
       }),

@@ -125,6 +125,7 @@ export function useFilterState() {
   // Leer estado actual
   const activeMaterials = searchParams.get("material")?.split(",") ?? [];
   const activeColors = searchParams.get("color")?.split(",") ?? [];
+  const activeCollections = searchParams.get("coleccion")?.split(",") ?? [];
   const activePriceMin = searchParams.get("precio_min") ?? "";
   const activePriceMax = searchParams.get("precio_max") ?? "";
   const onlyInStock = searchParams.get("en_stock") === "true";
@@ -172,11 +173,13 @@ export function useFilterState() {
     activeColors.length > 0 ||
     activePriceMin !== "" ||
     activePriceMax !== "" ||
-    onlyInStock;
+    onlyInStock ||
+    activeCollections.length > 0;
 
   return {
     activeMaterials,
     activeColors,
+    activeCollections,
     activePriceMin,
     activePriceMax,
     onlyInStock,
@@ -199,12 +202,20 @@ interface FilterSidebarProps {
 
   /** Colores del catálogo, con su muestra de color. */
   colorOptions?: StoreOption[];
+
+  /**
+   * Colecciones activas. Solo se pasan donde tiene sentido filtrar por
+   * colección (el catálogo de una sección); la página de una colección ya
+   * está filtrada por una, así que ahí no se mandan y el grupo no se dibuja.
+   */
+  collectionOptions?: StoreOption[];
 }
 
 export function FilterSidebar({
   hideHeader = false,
   materialOptions = [],
   colorOptions = [],
+  collectionOptions = [],
 }: FilterSidebarProps) {
   /**
    * Dos namespaces:
@@ -212,6 +223,7 @@ export function FilterSidebar({
    *   - product.materialsShort y product.colors: labels de los enums
    */
   const t = useTranslations("catalog.filters");
+  const tCollections = useTranslations("collections");
 
   const {
     activeMaterials,
@@ -223,6 +235,7 @@ export function FilterSidebar({
     toggleArrayFilter,
     clearAllFilters,
     hasActiveFilters,
+    activeCollections,
   } = useFilterState();
 
   return (
@@ -293,6 +306,42 @@ export function FilterSidebar({
           </p>
         </div>
       </FilterGroup>
+
+      {/*
+        Colección. Solo aparece si se pasaron colecciones: agrupan piezas de
+        distintos tipos, así que el filtro es útil dentro del catálogo de una
+        sección, pero no en la página de una colección.
+      */}
+      {collectionOptions.length > 0 && (
+        <FilterGroup title={tCollections("filterGroup")}>
+          <div className="space-y-2">
+            {collectionOptions.map((collection) => {
+              const isActive = activeCollections.includes(collection.slug);
+
+              return (
+                <label
+                  key={collection.slug}
+                  className={cn(
+                    "flex items-center gap-3 cursor-pointer text-sm",
+                    "hover:text-accent transition-colors",
+                    isActive && "text-accent font-medium"
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isActive}
+                    onChange={() =>
+                      toggleArrayFilter("coleccion", collection.slug, activeCollections)
+                    }
+                    className="h-4 w-4 rounded-sm border border-input accent-secondary cursor-pointer"
+                  />
+                  <span>{collection.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        </FilterGroup>
+      )}
 
       {/* Material — labels traducidos dinámicamente */}
       <FilterGroup title={t("groups.material")}>

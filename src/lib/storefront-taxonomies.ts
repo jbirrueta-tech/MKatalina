@@ -218,3 +218,97 @@ export const getStoreMaterials = cache(async (locale: string): Promise<StoreOpti
     return [];
   }
 });
+
+/* ──────────────────────────── Colecciones ──────────────────────────── */
+
+/**
+ * Una colección como la necesita la tienda, ya en un idioma.
+ *
+ * Las colecciones agrupan piezas de distintos tipos (Gala de Invierno,
+ * Jardín de Azahar…). Hasta ahora existían solo en el panel: no tenían
+ * página, ni filtro, ni aparecían en la ficha del producto.
+ */
+export interface StoreCollection {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  imageUrl: string | null;
+  /** Su dirección pública: /colecciones/<slug>. */
+  href: string;
+}
+
+interface CollectionRow {
+  id: string;
+  slug: string;
+  nameEs: string;
+  nameEn: string;
+  descriptionEs: string;
+  descriptionEn: string;
+  imageUrl: string | null;
+}
+
+function toStoreCollection(row: CollectionRow, locale: string): StoreCollection {
+  const en = locale === "en";
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: (en ? row.nameEn : row.nameEs) || row.nameEs,
+    description: ((en ? row.descriptionEn : row.descriptionEs) ?? "").trim(),
+    imageUrl: row.imageUrl,
+    href: `/colecciones/${row.slug}`,
+  };
+}
+
+const COLLECTION_SELECT = {
+  id: true,
+  slug: true,
+  nameEs: true,
+  nameEn: true,
+  descriptionEs: true,
+  descriptionEn: true,
+  imageUrl: true,
+} as const;
+
+/**
+ * Las colecciones ACTIVAS, en el orden del panel.
+ *
+ * Una colección desactivada desaparece de la tienda junto con sus piezas
+ * (ver src/lib/product-visibility.ts).
+ */
+export const getStoreCollections = cache(
+  async (locale: string): Promise<StoreCollection[]> => {
+    try {
+      const rows = await prisma.collection.findMany({
+        where: { isActive: true },
+        orderBy: [{ position: "asc" }, { nameEs: "asc" }],
+        select: COLLECTION_SELECT,
+      });
+      return rows.map((row) => toStoreCollection(row, locale));
+    } catch (error) {
+      console.error("getStoreCollections:", error);
+      return [];
+    }
+  },
+);
+
+/** Una colección por su slug, o null si no existe o está desactivada. */
+export const getStoreCollection = cache(
+  async (locale: string, slug: string): Promise<StoreCollection | null> => {
+    const row = await prisma.collection.findFirst({
+      where: { slug, isActive: true },
+      select: COLLECTION_SELECT,
+    });
+    return row ? toStoreCollection(row, locale) : null;
+  },
+);
+
+/** Los slugs de las colecciones activas (para el sitemap). */
+export const getStoreCollectionSlugs = cache(async (): Promise<string[]> => {
+  const rows = await prisma.collection.findMany({
+    where: { isActive: true },
+    orderBy: [{ position: "asc" }],
+    select: { slug: true },
+  });
+  return rows.map((r) => r.slug);
+});

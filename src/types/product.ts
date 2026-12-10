@@ -206,6 +206,15 @@ export interface Product {
    */
   materials?: Array<{ slug: string; name: LocalizedString }>;
 
+  /**
+   * Slug de su colección (ej. "gala-de-invierno"), para enlazar a su página
+   * y para el filtro del catálogo. Las piezas "sin colección" no lo traen.
+   */
+  collectionSlug?: string;
+
+  /** Nombre de su colección en los dos idiomas, para la etiqueta. */
+  collectionName?: LocalizedString;
+
   /** Los colores de la pieza. `hex` es su muestra, o null si no tiene. */
   colors?: Array<{ slug: string; name: LocalizedString; hex: string | null }>;
   inStock: boolean;
