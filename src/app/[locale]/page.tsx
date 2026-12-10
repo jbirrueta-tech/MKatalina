@@ -45,6 +45,7 @@ import { ReservationCTA } from "@/components/home/ReservationCTA";
 import { getStoreTypes } from "@/lib/storefront-taxonomies";
 import { getHomeTestimonials } from "@/lib/reviews-db";
 import { getFeaturedProducts } from "@/lib/products-db";
+import { getSiteSettings } from "@/lib/site-settings";
 import { getLocale } from "next-intl/server";
 import type { Metadata } from "next";
 import { localizedAlternates } from "@/lib/seo";
@@ -98,15 +99,19 @@ export default async function Home() {
   // de testimonios no se dibuja.
   // "Lo más nuevo": los destacados del panel, o los más recientes si no hay
   // ninguno destacado.
-  const [storeTypes, testimonials, featured] = await Promise.all([
+  // La imagen hero, si se subió una en /admin/textos; si no, el Hero
+  // dibuja su marcador de posición de siempre.
+  const [storeTypes, testimonials, featured, settings] = await Promise.all([
     getStoreTypes(locale),
     getHomeTestimonials(locale),
     getFeaturedProducts(4),
+    getSiteSettings(),
   ]);
+  const heroImageUrl = settings.raw("home.hero.image") || null;
 
   return (
     <>
-      <Hero />
+      <Hero heroImageUrl={heroImageUrl} />
       <CategoriesGrid types={storeTypes} />
       <FeaturedProducts products={featured} />
       <BrandStory />
