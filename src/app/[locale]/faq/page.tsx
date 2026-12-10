@@ -18,6 +18,10 @@
  *   - Si le pasáramos strings ya resueltos, perdería la capacidad de
  *     actualizar la búsqueda cuando cambia el locale dinámicamente
  *
+ * De dónde sale el contenido:
+ *   Las categorías y sus preguntas se editan en /admin/contenido/faq. Los
+ *   textos del hero y del llamado a la acción, en /admin/textos.
+ *
  * Sobre el structured data:
  *   El FAQPage JSON-LD usa las preguntas en el locale activo. Cada
  *   versión (es/en) tiene su propio FAQ schema, lo cual es lo correcto
@@ -31,18 +35,21 @@ import { Container } from "@/components/layout/Container";
 import { PageHero } from "@/components/static/PageHero";
 import { FaqAccordion } from "@/components/static/FaqAccordion";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { faqContent } from "@/data/static-content";
 import { faqPageSchema } from "@/lib/jsonld";
-import { getLocalized } from "@/lib/i18n-helpers";
+import { getFaqCategories } from "@/lib/site-sections";
+import { getSiteSettings } from "@/lib/site-settings";
 import { routing, type Locale } from "@/i18n/routing";
 import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
 
+  // Título y descripción desde /admin/textos, con respaldo al texto actual.
+  const settings = await getSiteSettings();
+
   return {
-    title: getLocalized(faqContent.hero.title, locale),
-    description: getLocalized(faqContent.hero.subtitle, locale),
+    title: settings.get("faq.hero.title", locale),
+    description: settings.get("faq.hero.subtitle", locale),
     // Su propia dirección canónica y sus versiones por idioma (antes
     // heredaba las de la portada; ver localizedAlternates).
     alternates: localizedAlternates(
@@ -62,10 +69,16 @@ export default async function FaqPage() {
    * El array de categorías se mantiene con LocalizedString para que
    * el accordion lo procese internamente según el locale activo.
    */
+  /*
+    Los textos de esta página salen de /admin/textos; lo que esté vacío cae
+    al texto que este archivo mostraba antes.
+  */
+  const settings = await getSiteSettings();
+
   const hero = {
-    eyebrow: getLocalized(faqContent.hero.eyebrow, locale),
-    title: getLocalized(faqContent.hero.title, locale),
-    subtitle: getLocalized(faqContent.hero.subtitle, locale),
+    eyebrow: settings.get("faq.hero.eyebrow", locale),
+    title: settings.get("faq.hero.title", locale),
+    subtitle: settings.get("faq.hero.subtitle", locale),
   };
 
   /**
@@ -74,16 +87,13 @@ export default async function FaqPage() {
    * de "qué decir al usuario", solo de "cómo mostrar".
    */
   const uiText = {
-    searchPlaceholder: getLocalized(faqContent.searchPlaceholder, locale),
-    noResultsTitle: getLocalized(faqContent.noResults.title, locale),
-    noResultsDescription: getLocalized(
-      faqContent.noResults.description,
-      locale
-    ),
-    searchingFor: getLocalized(faqContent.searchingFor, locale),
-    ctaTitle: getLocalized(faqContent.cta.title, locale),
-    ctaDescription: getLocalized(faqContent.cta.description, locale),
-    ctaButton: getLocalized(faqContent.cta.button, locale),
+    searchPlaceholder: settings.get("faq.searchPlaceholder", locale),
+    noResultsTitle: settings.get("faq.noResults.title", locale),
+    noResultsDescription: settings.get("faq.noResults.description", locale),
+    searchingFor: settings.get("faq.searchingFor", locale),
+    ctaTitle: settings.get("faq.cta.title", locale),
+    ctaDescription: settings.get("faq.cta.description", locale),
+    ctaButton: settings.get("faq.cta.button", locale),
     contactHref: "/contacto",
   };
 
@@ -93,7 +103,14 @@ export default async function FaqPage() {
    * faqPageSchema convierte las categorías (con LocalizedString) en
    * un objeto JSON con las preguntas/respuestas del idioma activo.
    */
-  const faqJsonLd = faqPageSchema(faqContent.categories, locale);
+  /*
+    Las categorías salen de la base; si todavía no hay ninguna, la función
+    devuelve las del código (respaldo por lista completa). La misma lista
+    alimenta el acordeón y el JSON-LD, para que lo que ve Google sea
+    exactamente lo que ve la persona.
+  */
+  const categories = await getFaqCategories();
+  const faqJsonLd = faqPageSchema(categories, locale);
 
   return (
     <>
@@ -108,10 +125,7 @@ export default async function FaqPage() {
 
       <section className="py-12 lg:py-16">
         <Container>
-          <FaqAccordion
-            categories={faqContent.categories}
-            uiText={uiText}
-          />
+          <FaqAccordion categories={categories} uiText={uiText} />
         </Container>
       </section>
     </>

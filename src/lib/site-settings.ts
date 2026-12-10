@@ -32,7 +32,7 @@
 import "server-only";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
-import { aboutContent, contactContent } from "@/data/static-content";
+import { aboutContent, contactContent, faqContent } from "@/data/static-content";
 import esMessages from "../../messages/es.json";
 import enMessages from "../../messages/en.json";
 
@@ -44,7 +44,8 @@ export type SettingGroup =
   | "imagenes"
   | "portada"
   | "quienes-somos"
-  | "pagina-contacto";
+  | "pagina-contacto"
+  | "faq";
 
 /** Cómo se edita un dato en el panel. */
 export type SettingKind =
@@ -158,14 +159,17 @@ function textoEstatico(
 
 const a = aboutContent;
 const c = contactContent;
+const f = faqContent;
 
 /**
  * Los textos del sitio: portada, Quiénes somos y la cabecera de Contacto.
  *
  * NO están aquí las listas (los valores de la marca, el equipo, las
  * preguntas frecuentes ni las secciones de los documentos legales): ésas se
- * agregan y se reordenan, así que necesitan su propio modelo y van en la
- * etapa siguiente.
+ * agregan y se reordenan, así que tienen su propio modelo y se editan en
+ * /admin/contenido (ver src/lib/site-sections.ts). Aquí están los textos
+ * fijos que las rodean: los encabezados de cada bloque y sus llamados a la
+ * acción.
  */
 const TEXT_DEFS: SettingDef[] = [
   /* ── Portada ── */
@@ -217,9 +221,25 @@ const TEXT_DEFS: SettingDef[] = [
     fallback: a.story.paragraphs.es.join("\n\n"),
     fallbackEn: a.story.paragraphs.en.join("\n\n"),
   },
+  textoEstatico("about.values.eyebrow", "Valores · frase sobre el título", a.values.eyebrow.es, a.values.eyebrow.en, "quienes-somos"),
+  textoEstatico("about.values.title", "Valores · título", a.values.title.es, a.values.title.en, "quienes-somos"),
+  textoEstatico("about.team.eyebrow", "Equipo · frase sobre el título", a.team.eyebrow.es, a.team.eyebrow.en, "quienes-somos"),
+  textoEstatico("about.team.title", "Equipo · título", a.team.title.es, a.team.title.en, "quienes-somos"),
   textoEstatico("about.cta.title", "Cierre · título", a.cta.title.es, a.cta.title.en, "quienes-somos"),
   textoEstatico("about.cta.description", "Cierre · texto", a.cta.description.es, a.cta.description.en, "quienes-somos", "textarea"),
   textoEstatico("about.cta.buttonText", "Cierre · botón", a.cta.buttonText.es, a.cta.buttonText.en, "quienes-somos"),
+
+  /* ── Preguntas frecuentes (las preguntas, en /admin/contenido/faq) ── */
+  textoEstatico("faq.hero.eyebrow", "Encabezado · frase sobre el título", f.hero.eyebrow.es, f.hero.eyebrow.en, "faq"),
+  textoEstatico("faq.hero.title", "Encabezado · título", f.hero.title.es, f.hero.title.en, "faq"),
+  textoEstatico("faq.hero.subtitle", "Encabezado · texto", f.hero.subtitle.es, f.hero.subtitle.en, "faq", "textarea"),
+  textoEstatico("faq.searchPlaceholder", "Buscador · texto de ejemplo", f.searchPlaceholder.es, f.searchPlaceholder.en, "faq"),
+  textoEstatico("faq.searchingFor", "Buscador · aviso de resultados", f.searchingFor.es, f.searchingFor.en, "faq"),
+  textoEstatico("faq.noResults.title", "Sin resultados · título", f.noResults.title.es, f.noResults.title.en, "faq"),
+  textoEstatico("faq.noResults.description", "Sin resultados · texto", f.noResults.description.es, f.noResults.description.en, "faq", "textarea"),
+  textoEstatico("faq.cta.title", "Cierre · título", f.cta.title.es, f.cta.title.en, "faq"),
+  textoEstatico("faq.cta.description", "Cierre · texto", f.cta.description.es, f.cta.description.en, "faq", "textarea"),
+  textoEstatico("faq.cta.button", "Cierre · botón", f.cta.button.es, f.cta.button.en, "faq"),
 
   /* ── Página de contacto ── */
   textoEstatico("contactPage.hero.eyebrow", "Encabezado · frase sobre el título", c.hero.eyebrow.es, c.hero.eyebrow.en, "pagina-contacto"),
@@ -387,6 +407,7 @@ export const SETTING_GROUP_LABELS: Record<SettingGroup, string> = {
   portada: "Portada",
   "quienes-somos": "Quiénes somos",
   "pagina-contacto": "Página de contacto",
+  faq: "Preguntas frecuentes",
 };
 
 /**
