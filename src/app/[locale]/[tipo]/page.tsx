@@ -41,7 +41,11 @@ import { notFound } from "next/navigation";
 import { CategoryPage } from "@/components/shop/CategoryPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getProductsByTypeSlug } from "@/lib/products-db";
-import { getStoreType } from "@/lib/storefront-taxonomies";
+import {
+  getStoreType,
+  getStoreColors,
+  getStoreMaterials,
+} from "@/lib/storefront-taxonomies";
 import {
   absoluteUrl,
   localizedAlternates,
@@ -102,7 +106,16 @@ export default async function TypePage({
   const type = await getStoreType(locale, tipo);
   if (!type) notFound();
 
-  const products = await getProductsByTypeSlug(type.slug);
+  /*
+   * Productos de la sección y las listas de filtros. Las listas salen de las
+   * tablas colors y materials (lo que se edita en /admin/catalogo), para que
+   * la barra de filtros ofrezca exactamente lo que las piezas tienen.
+   */
+  const [products, materialOptions, colorOptions] = await Promise.all([
+    getProductsByTypeSlug(type.slug),
+    getStoreMaterials(locale),
+    getStoreColors(locale),
+  ]);
 
   // Migas de pan para SEO: Inicio → el tipo.
   const breadcrumbJsonLd = breadcrumbSchema([
@@ -122,6 +135,8 @@ export default async function TypePage({
         title={type.name}
         description={type.description}
         products={products}
+        materialOptions={materialOptions}
+        colorOptions={colorOptions}
       />
     </>
   );

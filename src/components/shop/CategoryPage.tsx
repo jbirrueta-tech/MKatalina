@@ -43,6 +43,7 @@ import { ProductCard } from "@/components/shop/ProductCard";
 import { Button } from "@/components/ui/button";
 import { getLocalized } from "@/lib/i18n-helpers";
 import type { Product } from "@/types/product";
+import type { StoreOption } from "@/lib/storefront-taxonomies";
 import type { Locale } from "@/i18n/routing";
 
 const PRODUCTS_PER_PAGE = 16;
@@ -60,6 +61,12 @@ interface CategoryPageProps {
    */
   description: string;
 
+  /** Materiales del catálogo para la barra de filtros (vienen del panel). */
+  materialOptions?: StoreOption[];
+
+  /** Colores del catálogo, con su muestra de color. */
+  colorOptions?: StoreOption[];
+
   /**
    * Productos visibles de la categoría, ya leídos de la base por la página
    * de servidor. Aquí solo se filtran, ordenan y paginan.
@@ -67,7 +74,13 @@ interface CategoryPageProps {
   products: Product[];
 }
 
-export function CategoryPage({ title, description, products }: CategoryPageProps) {
+export function CategoryPage({
+  title,
+  description,
+  products,
+  materialOptions = [],
+  colorOptions = [],
+}: CategoryPageProps) {
   const locale = useLocale() as Locale;
 
   const searchParams = useSearchParams();
@@ -105,13 +118,38 @@ export function CategoryPage({ title, description, products }: CategoryPageProps
    */
   const filteredProducts = useMemo(() => {
     return allProducts.filter((product) => {
+      /*
+       * Material y color: una pieza puede tener VARIOS de cada uno (así se
+       * asignan en el panel), así que pasa el filtro si CUALQUIERA de los
+       * suyos está marcado. Antes se comparaba contra un solo valor de
+       * texto, de modo que una pieza de tres materiales solo aparecía
+       * filtrando por uno de ellos.
+       *
+       * Si la pieza todavía no tiene asignados (lista vacía), se cae al
+       * valor de texto legado para no esconderla.
+       */
+      const materialesPieza =
+        product.materials && product.materials.length > 0
+          ? product.materials.map((m) => m.slug)
+          : [product.material];
+      const coloresPieza =
+        product.colors && product.colors.length > 0
+          ? product.colors.map((c) => c.slug)
+          : [product.color];
+
       if (
         activeMaterials.length > 0 &&
-        !activeMaterials.includes(product.material)
-      )
+        !materialesPieza.some((slug) => activeMaterials.includes(slug))
+      ) {
         return false;
-      if (activeColors.length > 0 && !activeColors.includes(product.color))
+      }
+
+      if (
+        activeColors.length > 0 &&
+        !coloresPieza.some((slug) => activeColors.includes(slug))
+      ) {
         return false;
+      }
       if (product.price < priceMin) return false;
       if (product.price > priceMax) return false;
       if (onlyInStock && !product.inStock) return false;
@@ -187,7 +225,10 @@ export function CategoryPage({ title, description, products }: CategoryPageProps
         <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-8 lg:gap-12 pb-16">
           {/* Sidebar — solo desktop */}
           <div className="hidden lg:block">
-            <FilterSidebar />
+            <FilterSidebar
+              materialOptions={materialOptions}
+              colorOptions={colorOptions}
+            />
           </div>
 
           {/* Columna de productos */}

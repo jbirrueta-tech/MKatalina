@@ -35,7 +35,21 @@
  *   - La data del backend siempre guarda "plata-925", no "sterling-silver"
  * ─────────────────────────────────────────────────────────────────────────
  *
- * Las listas MATERIAL_ENUMS y COLOR_ENUMS son arrays de strings (los
+ * DE DÓNDE SALEN LAS OPCIONES (cambio importante)
+ * ------------------------------------------------
+ * Antes estaban escritas en este archivo ("plata-925", "oro-rosa",
+ * "dorado"…) y sus etiquetas se traducían con claves fijas. Cuando el
+ * catálogo real se cargó desde el panel, con sus propios colores y
+ * materiales, las dos listas dejaron de coincidir: la tienda ofrecía
+ * filtros que ningún producto tenía —y que por lo tanto daban cero
+ * resultados— y escondía los que las piezas sí tienen.
+ *
+ * Ahora llegan como prop desde la página de la sección, que las lee de las
+ * tablas colors y materials: las mismas que se editan en /admin/catalogo,
+ * en su orden, con su nombre en los dos idiomas y, en los colores, su
+ * muestra de color.
+ *
+ * (Histórico) Las listas MATERIAL_ENUMS y COLOR_ENUMS eran arrays (los
  * valores literales del enum). Se mapean a labels en el render usando
  * tProduct(`materialsShort.${enum}`) y tProduct(`colors.${enum}`).
  * ============================================================================
@@ -48,29 +62,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ProductMaterial, ProductColor } from "@/types/product";
-
-/**
- * Lista de los enums disponibles para filtrado.
- * Estos son los VALORES que aparecen en la URL y en la base de datos.
- * Los LABELS visibles se resuelven con useTranslations en el render.
- */
-const MATERIAL_ENUMS: ProductMaterial[] = [
-  "plata-925",
-  "oro-rosa",
-  "acero-quirurgico",
-  "piedras-naturales",
-  "cuero",
-  "terciopelo",
-];
-
-const COLOR_ENUMS: ProductColor[] = [
-  "dorado",
-  "plateado",
-  "rosa",
-  "negro",
-  "multicolor",
-];
+import type { StoreOption } from "@/lib/storefront-taxonomies";
 
 /**
  * FilterGroup — sub-componente colapsable.
@@ -201,16 +193,25 @@ interface FilterSidebarProps {
    * "Limpiar". Usar dentro del drawer móvil que ya tiene su propio header.
    */
   hideHeader?: boolean;
+
+  /** Materiales del catálogo, en el orden del panel. */
+  materialOptions?: StoreOption[];
+
+  /** Colores del catálogo, con su muestra de color. */
+  colorOptions?: StoreOption[];
 }
 
-export function FilterSidebar({ hideHeader = false }: FilterSidebarProps) {
+export function FilterSidebar({
+  hideHeader = false,
+  materialOptions = [],
+  colorOptions = [],
+}: FilterSidebarProps) {
   /**
    * Dos namespaces:
    *   - catalog.filters: textos del sidebar (título, grupos, placeholders)
    *   - product.materialsShort y product.colors: labels de los enums
    */
   const t = useTranslations("catalog.filters");
-  const tProduct = useTranslations("product");
 
   const {
     activeMaterials,
@@ -296,18 +297,12 @@ export function FilterSidebar({ hideHeader = false }: FilterSidebarProps) {
       {/* Material — labels traducidos dinámicamente */}
       <FilterGroup title={t("groups.material")}>
         <div className="space-y-2">
-          {MATERIAL_ENUMS.map((materialEnum) => {
-            const isActive = activeMaterials.includes(materialEnum);
-            /**
-             * Label visible se resuelve desde messages.json.
-             * El enum (clave) se queda en español, el label cambia con
-             * el idioma activo.
-             */
-            const label = tProduct(`materialsShort.${materialEnum}`);
+          {materialOptions.map((material) => {
+            const isActive = activeMaterials.includes(material.slug);
 
             return (
               <label
-                key={materialEnum}
+                key={material.slug}
                 className={cn(
                   "flex items-center gap-3 cursor-pointer text-sm",
                   "hover:text-accent transition-colors",
@@ -318,11 +313,12 @@ export function FilterSidebar({ hideHeader = false }: FilterSidebarProps) {
                   type="checkbox"
                   checked={isActive}
                   onChange={() =>
-                    toggleArrayFilter("material", materialEnum, activeMaterials)
+                    toggleArrayFilter("material", material.slug, activeMaterials)
                   }
                   className="h-4 w-4 rounded-sm border border-input accent-secondary cursor-pointer"
                 />
-                <span>{label}</span>
+                {/* El nombre viene del panel, ya en el idioma de la visita. */}
+                <span>{material.name}</span>
               </label>
             );
           })}
@@ -332,13 +328,12 @@ export function FilterSidebar({ hideHeader = false }: FilterSidebarProps) {
       {/* Color — mismo patrón que Material */}
       <FilterGroup title={t("groups.color")}>
         <div className="space-y-2">
-          {COLOR_ENUMS.map((colorEnum) => {
-            const isActive = activeColors.includes(colorEnum);
-            const label = tProduct(`colors.${colorEnum}`);
+          {colorOptions.map((color) => {
+            const isActive = activeColors.includes(color.slug);
 
             return (
               <label
-                key={colorEnum}
+                key={color.slug}
                 className={cn(
                   "flex items-center gap-3 cursor-pointer text-sm",
                   "hover:text-accent transition-colors",
@@ -348,12 +343,21 @@ export function FilterSidebar({ hideHeader = false }: FilterSidebarProps) {
                 <input
                   type="checkbox"
                   checked={isActive}
-                  onChange={() =>
-                    toggleArrayFilter("color", colorEnum, activeColors)
-                  }
+                  onChange={() => toggleArrayFilter("color", color.slug, activeColors)}
                   className="h-4 w-4 rounded-sm border border-input accent-secondary cursor-pointer"
                 />
-                <span>{label}</span>
+                {/*
+                  Muestra del color, con el valor que se eligió en el panel.
+                  Los colores sin muestra (multicolor) no la dibujan.
+                */}
+                {color.hex && (
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 rounded-full border border-border shrink-0"
+                    style={{ backgroundColor: color.hex }}
+                  />
+                )}
+                <span>{color.name}</span>
               </label>
             );
           })}

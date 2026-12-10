@@ -136,7 +136,15 @@ export function ProductAccordion({ product }: ProductAccordionProps) {
           <div className="grid grid-cols-[120px_1fr] gap-4">
             <dt className="text-muted-foreground">{t("fields.material")}</dt>
             <dd className="text-foreground">
-              {t(`materials.${product.material}`)}
+              {/*
+                Los materiales de la pieza, tal como se asignaron en el
+                panel y en el idioma de la visita. Antes se traducía un solo
+                valor con una clave fija; con un material nuevo del panel
+                ahí se veía la clave cruda (ej. "materials.hematita").
+              */}
+              {product.materials && product.materials.length > 0
+                ? product.materials.map((m) => getLocalized(m.name, locale)).join(", ")
+                : product.material}
             </dd>
           </div>
 
@@ -146,7 +154,9 @@ export function ProductAccordion({ product }: ProductAccordionProps) {
           <div className="grid grid-cols-[120px_1fr] gap-4">
             <dt className="text-muted-foreground">{t("fields.finish")}</dt>
             <dd className="text-foreground">
-              {t(`colors.${product.color}`)}
+              {product.colors && product.colors.length > 0
+                ? product.colors.map((c) => getLocalized(c.name, locale)).join(", ")
+                : product.color}
             </dd>
           </div>
 
