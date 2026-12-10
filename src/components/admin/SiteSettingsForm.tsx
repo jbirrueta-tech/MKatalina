@@ -44,7 +44,7 @@ export interface SettingFieldDef {
   key: string;
   label: string;
   help?: string;
-  kind: "text" | "email" | "tel" | "url" | "image";
+  kind: "text" | "textarea" | "email" | "tel" | "url" | "image";
   bilingual?: boolean;
   group: string;
   fallback: string;
@@ -55,10 +55,13 @@ export function SiteSettingsForm({
   defs,
   groupLabels,
   initial,
+  intro,
 }: {
   defs: SettingFieldDef[];
   groupLabels: Record<string, string>;
   initial: SiteSettingValue[];
+  /** Explicación de arriba; cambia según la página del panel. */
+  intro: string;
 }) {
   const [values, setValues] = useState<Record<string, SiteSettingValue>>(() =>
     Object.fromEntries(initial.map((item) => [item.key, item])),
@@ -100,12 +103,7 @@ export function SiteSettingsForm({
 
   return (
     <div className="space-y-10 max-w-3xl">
-      <p className="text-sm text-muted-foreground">
-        Estos datos se usan en la página de contacto, el pie del sitio, el
-        encabezado y la información que ven Google y las redes sociales. Lo que
-        dejes vacío se muestra con el valor que aparece en gris dentro del
-        campo, que es el que el sitio usa hoy.
-      </p>
+      <p className="text-sm text-muted-foreground">{intro}</p>
 
       {grupos.map((grupo) => (
         <section key={grupo} className="space-y-5">
@@ -164,17 +162,31 @@ export function SiteSettingsForm({
                     {def.help && (
                       <p className="text-xs text-muted-foreground">{def.help}</p>
                     )}
-                    <input
-                      id={def.key}
-                      type={def.kind === "text" ? "text" : def.kind}
-                      value={actual.value}
-                      onChange={(e) => actualizar(def.key, { value: e.target.value })}
-                      placeholder={def.fallback}
-                      className={cn(
-                        "w-full h-10 px-3 rounded-md border border-input bg-background text-sm",
-                        "focus:outline-none focus:border-ring",
-                      )}
-                    />
+                    {def.kind === "textarea" ? (
+                      <textarea
+                        id={def.key}
+                        rows={5}
+                        value={actual.value}
+                        onChange={(e) => actualizar(def.key, { value: e.target.value })}
+                        placeholder={def.fallback}
+                        className={cn(
+                          "w-full px-3 py-2 rounded-md border border-input bg-background text-sm",
+                          "focus:outline-none focus:border-ring",
+                        )}
+                      />
+                    ) : (
+                      <input
+                        id={def.key}
+                        type={def.kind === "text" ? "text" : def.kind}
+                        value={actual.value}
+                        onChange={(e) => actualizar(def.key, { value: e.target.value })}
+                        placeholder={def.fallback}
+                        className={cn(
+                          "w-full h-10 px-3 rounded-md border border-input bg-background text-sm",
+                          "focus:outline-none focus:border-ring",
+                        )}
+                      />
+                    )}
 
                     {/* Los datos bilingües llevan su versión en inglés. */}
                     {def.bilingual && (
@@ -188,19 +200,35 @@ export function SiteSettingsForm({
                             · inglés
                           </span>
                         </label>
-                        <input
-                          id={`${def.key}-en`}
-                          type="text"
-                          value={actual.valueEn}
-                          onChange={(e) =>
-                            actualizar(def.key, { valueEn: e.target.value })
-                          }
-                          placeholder={def.fallbackEn ?? def.fallback}
-                          className={cn(
-                            "w-full h-10 px-3 rounded-md border border-input bg-background text-sm",
-                            "focus:outline-none focus:border-ring",
-                          )}
-                        />
+                        {def.kind === "textarea" ? (
+                          <textarea
+                            id={`${def.key}-en`}
+                            rows={5}
+                            value={actual.valueEn}
+                            onChange={(e) =>
+                              actualizar(def.key, { valueEn: e.target.value })
+                            }
+                            placeholder={def.fallbackEn ?? def.fallback}
+                            className={cn(
+                              "w-full px-3 py-2 rounded-md border border-input bg-background text-sm",
+                              "focus:outline-none focus:border-ring",
+                            )}
+                          />
+                        ) : (
+                          <input
+                            id={`${def.key}-en`}
+                            type="text"
+                            value={actual.valueEn}
+                            onChange={(e) =>
+                              actualizar(def.key, { valueEn: e.target.value })
+                            }
+                            placeholder={def.fallbackEn ?? def.fallback}
+                            className={cn(
+                              "w-full h-10 px-3 rounded-md border border-input bg-background text-sm",
+                              "focus:outline-none focus:border-ring",
+                            )}
+                          />
+                        )}
                       </>
                     )}
                   </div>

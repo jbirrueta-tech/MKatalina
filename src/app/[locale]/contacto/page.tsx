@@ -75,10 +75,12 @@ function FacebookIcon({ className }: { className?: string }) {
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
+  const settingsForMeta = await getSiteSettings();
 
   return {
-    title: getLocalized(contactContent.hero.title, locale),
-    description: getLocalized(contactContent.hero.subtitle, locale),
+    // Desde /admin/textos, con respaldo al texto actual.
+    title: settingsForMeta.get("contactPage.hero.title", locale),
+    description: settingsForMeta.get("contactPage.hero.subtitle", locale),
     // Su propia dirección canónica y sus versiones por idioma (antes
     // heredaba las de la portada; ver localizedAlternates).
     alternates: localizedAlternates(
@@ -93,11 +95,18 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ContactPage() {
   const locale = (await getLocale()) as Locale;
 
+  /*
+   * Todo lo editable de esta página sale de la base: el encabezado desde
+   * /admin/textos y los datos de contacto desde /admin/identidad. Lo que
+   * esté vacío cae al texto que este archivo mostraba antes.
+   */
+  const settings = await getSiteSettings();
+
   /* ─── Resolver Hero ─── */
   const hero = {
-    eyebrow: getLocalized(contactContent.hero.eyebrow, locale),
-    title: getLocalized(contactContent.hero.title, locale),
-    subtitle: getLocalized(contactContent.hero.subtitle, locale),
+    eyebrow: settings.get("contactPage.hero.eyebrow", locale),
+    title: settings.get("contactPage.hero.title", locale),
+    subtitle: settings.get("contactPage.hero.subtitle", locale),
   };
 
   /* ─── Resolver section titles ─── */
@@ -206,7 +215,6 @@ export default async function ContactPage() {
    * en el panel cae al valor de respaldo, que es el que este archivo mostraba
    * antes: así la página nunca queda sin correo ni sin dirección.
    */
-  const settings = await getSiteSettings();
   const email = settings.raw("contact.email");
   const phone = settings.raw("contact.phone");
   const phoneDisplay = settings.raw("contact.phoneDisplay");

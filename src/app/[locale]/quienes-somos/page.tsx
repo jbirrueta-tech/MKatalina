@@ -33,9 +33,10 @@ import { Container } from "@/components/layout/Container";
 import { PageHero } from "@/components/static/PageHero";
 import { Button } from "@/components/ui/button";
 import { aboutContent } from "@/data/static-content";
-import { getLocalized, getLocalizedArray } from "@/lib/i18n-helpers";
+import { getLocalized } from "@/lib/i18n-helpers";
 import { routing, type Locale } from "@/i18n/routing";
 import { resolveStoreCategoryHref } from "@/lib/storefront-taxonomies";
+import { getSiteSettings } from "@/lib/site-settings";
 import { localizedAlternates } from "@/lib/seo";
 
 /**
@@ -59,8 +60,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
 
   // Tomamos los textos directamente del aboutContent
-  const title = getLocalized(aboutContent.hero.title, locale);
-  const description = getLocalized(aboutContent.hero.subtitle, locale);
+  // Título y descripción desde /admin/textos, con respaldo al texto actual.
+  const settings = await getSiteSettings();
+  const title = settings.get("about.hero.title", locale);
+  const description = settings.get("about.hero.subtitle", locale);
 
   return {
     title,
@@ -79,6 +82,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AboutPage() {
   const locale = (await getLocale()) as Locale;
 
+  /*
+   * Los textos de esta página salen de /admin/textos; lo que esté vacío cae
+   * al texto que este archivo mostraba antes.
+   */
+  const settings = await getSiteSettings();
+
   /**
    * Resolver todo el contenido localizado de antemano.
    *
@@ -89,15 +98,25 @@ export default async function AboutPage() {
    *   - Más fácil de testear: los componentes son función pura sobre strings
    */
   const hero = {
-    eyebrow: getLocalized(aboutContent.hero.eyebrow, locale),
-    title: getLocalized(aboutContent.hero.title, locale),
-    subtitle: getLocalized(aboutContent.hero.subtitle, locale),
+    eyebrow: settings.get("about.hero.eyebrow", locale),
+    title: settings.get("about.hero.title", locale),
+    subtitle: settings.get("about.hero.subtitle", locale),
   };
 
   const story = {
-    eyebrow: getLocalized(aboutContent.story.eyebrow, locale),
-    title: getLocalized(aboutContent.story.title, locale),
-    paragraphs: getLocalizedArray(aboutContent.story.paragraphs, locale),
+    eyebrow: settings.get("about.story.eyebrow", locale),
+    title: settings.get("about.story.title", locale),
+    /*
+     * Los párrafos se guardan en un solo cuadro de texto, separados por una
+     * línea en blanco (así se explica en el panel). Aquí se vuelven a
+     * separar; se descartan los vacíos para que una línea de más no deje un
+     * hueco en la página.
+     */
+    paragraphs: settings
+      .get("about.story.paragraphs", locale)
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean),
   };
 
   const values = {
@@ -121,9 +140,9 @@ export default async function AboutPage() {
   };
 
   const cta = {
-    title: getLocalized(aboutContent.cta.title, locale),
-    description: getLocalized(aboutContent.cta.description, locale),
-    buttonText: getLocalized(aboutContent.cta.buttonText, locale),
+    title: settings.get("about.cta.title", locale),
+    description: settings.get("about.cta.description", locale),
+    buttonText: settings.get("about.cta.buttonText", locale),
     // El botón apunta a la página de un tipo (/aretes). Si ese tipo está
     // desactivado, el enlace se corrige solo para no mandar a un 404.
     buttonHref: await resolveStoreCategoryHref(aboutContent.cta.buttonHref),

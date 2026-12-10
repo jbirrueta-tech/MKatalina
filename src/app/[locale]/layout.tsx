@@ -33,7 +33,7 @@ import { playfair, dmSans } from "@/lib/fonts";
 import { Toaster } from "@/components/ui/sonner";
 import { Header } from "@/components/layout/Header";
 import { getStoreTypes } from "@/lib/storefront-taxonomies";
-import { getSiteSettings } from "@/lib/site-settings";
+import { applySiteTextOverrides, getSiteSettings } from "@/lib/site-settings";
 import { Footer } from "@/components/layout/Footer";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CatalogProvider } from "@/components/providers/CatalogProvider";
@@ -215,12 +215,20 @@ export default async function LocaleLayout({
   // storeTypes = los tipos ACTIVOS de la base, con su nombre ya en este
   // idioma: son las entradas del menú y del menú móvil, y también las usan
   // los componentes de cliente que necesiten la lista (ver CatalogProvider).
-  const [messages, catalog, storeTypes, settings] = await Promise.all([
+  const [messagesBase, catalog, storeTypes, settings] = await Promise.all([
     getMessages(),
     getActiveProducts(),
     getStoreTypes(locale),
     getSiteSettings(),
   ]);
+
+  /*
+   * Los textos del sitio que se hayan editado en /admin/textos se sobreponen
+   * a las traducciones antes de entregarlas. Los componentes que usan
+   * useTranslations recogen el texto del panel sin cambiar nada; lo que esté
+   * vacío en el panel deja la traducción original, que es el respaldo.
+   */
+  const messages = await applySiteTextOverrides(messagesBase, locale);
 
   // Datos de la tienda para los buscadores (correo, teléfono, dirección,
   // logotipo y cuentas oficiales), desde /admin/identidad.

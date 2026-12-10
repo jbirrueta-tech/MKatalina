@@ -31,7 +31,7 @@ export default async function AdminIdentityPage() {
    * formulario es un componente de navegador y site-settings.ts es de
    * servidor (lee la base), así que no puede importarlo.
    */
-  const defs = SITE_SETTING_DEFS.map((def) => ({
+  const defs = SITE_SETTING_DEFS.filter((def) => def.section === "identidad").map((def) => ({
     key: def.key,
     label: def.label,
     help: def.help,
@@ -47,6 +47,7 @@ export default async function AdminIdentityPage() {
       defs={defs}
       groupLabels={SETTING_GROUP_LABELS}
       initial={initial}
+      intro="Estos datos se usan en la página de contacto, el pie del sitio, el encabezado y la información que ven Google y las redes sociales. Lo que dejes vacío se muestra con el valor que aparece en gris dentro del campo, que es el que el sitio usa hoy."
     />
   );
 }
