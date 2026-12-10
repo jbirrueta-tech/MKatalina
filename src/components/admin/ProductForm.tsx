@@ -374,8 +374,15 @@ export function ProductForm({
       {/* ── Información básica ── */}
       <Section title="Información básica">
         <div className="grid gap-4 sm:grid-cols-2">
-          {/* Columna izquierda: nombre en español y, debajo, el SKU */}
-          <div className="space-y-4">
+          {/*
+            Orden en el DOM (y por lo tanto de Tab): nombre en español →
+            nombre en inglés → SKU. El SKU casi siempre se asigna con la
+            skill de SKUs, no a mano, así que no debe interponerse en la
+            tabulación entre los dos nombres. La posición visual (SKU abajo,
+            a la izquierda) se logra con grid-column/row, que no afecta el
+            orden de tabulación como sí lo haría la propiedad CSS "order".
+          */}
+          <div className="sm:col-start-1 sm:row-start-1">
             <Field label="Nombre en español" error={errors.nameEs}>
               <input
                 type="text"
@@ -386,6 +393,20 @@ export function ProductForm({
                 className={inputClass(errors.nameEs)}
               />
             </Field>
+          </div>
+          <div className="sm:col-start-2 sm:row-start-1">
+            <Field label="Nombre en inglés" error={errors.nameEn}>
+              <input
+                type="text"
+                value={values.nameEn}
+                onChange={(e) => set("nameEn", e.target.value)}
+                maxLength={120}
+                placeholder="Luna Earrings"
+                className={inputClass(errors.nameEn)}
+              />
+            </Field>
+          </div>
+          <div className="sm:col-start-1 sm:row-start-2">
             <Field
               label="SKU"
               error={errors.sku}
@@ -406,16 +427,6 @@ export function ProductForm({
               />
             </Field>
           </div>
-          <Field label="Nombre en inglés" error={errors.nameEn}>
-            <input
-              type="text"
-              value={values.nameEn}
-              onChange={(e) => set("nameEn", e.target.value)}
-              maxLength={120}
-              placeholder="Luna Earrings"
-              className={inputClass(errors.nameEn)}
-            />
-          </Field>
         </div>
 
         <Field
