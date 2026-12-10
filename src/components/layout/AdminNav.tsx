@@ -36,6 +36,7 @@ const COPY = {
     catalog: "Catálogo",
     reviews: "Reseñas",
     identity: "Identidad",
+    texts: "Textos",
   },
   en: {
     orders: "Orders",
@@ -44,6 +45,7 @@ const COPY = {
     catalog: "Catalog",
     reviews: "Reviews",
     identity: "Identity",
+    texts: "Texts",
   },
 } as const;
 
@@ -59,6 +61,7 @@ export function AdminNav() {
     { href: "/admin/catalogo", label: t.catalog, exact: false },
     { href: "/admin/resenas", label: t.reviews, exact: false },
     { href: "/admin/identidad", label: t.identity, exact: false },
+    { href: "/admin/textos", label: t.texts, exact: false },
   ];
 
   return (
