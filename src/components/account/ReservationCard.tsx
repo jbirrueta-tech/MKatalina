@@ -57,6 +57,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { Locale } from "@/i18n/routing";
+import { ShipmentTracking } from "@/components/account/ShipmentTracking";
 
 interface ReservationCardProps {
   reservation: Reservation;
@@ -316,6 +317,17 @@ function CompletedContent({ reservation }: { reservation: Reservation }) {
           </span>
         )}
       </div>
+
+      {/* Seguimiento del envío de la pieza (Etapa 10), cuando ya se registró */}
+      {!isPickup && reservation.shipment && (
+        <div className="mt-4 pt-4 border-t border-border">
+          <ShipmentTracking
+            shipment={reservation.shipment}
+            lang={locale === "en" ? "en" : "es"}
+            compact
+          />
+        </div>
+      )}
     </>
   );
 }

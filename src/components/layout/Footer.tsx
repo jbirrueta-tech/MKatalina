@@ -48,6 +48,8 @@ const staticFooterColumns: FooterColumn[] = [
     titleKey: "support",
     links: [
       { label: "faq", translate: true, href: "/faq" },
+      // Etapa 10: seguimiento de envíos para cualquier cliente (invitados incluidos).
+      { label: "trackOrder", translate: true, href: "/rastreo" },
       { label: "contact", translate: true, href: "/contacto" },
       { label: "policies", translate: true, href: "/politicas" },
     ],

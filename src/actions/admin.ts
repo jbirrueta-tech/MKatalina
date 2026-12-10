@@ -19,18 +19,13 @@
  *      completado la devuelve.
  *  Todo dentro de una transacción: el estado y el stock cambian juntos.
  *
- *  CAMBIOS DE LA ETAPA 6B — ENVÍOS Y AVISOS AL CLIENTE:
- *    - shipOrder: marca un pedido como ENVIADO con su paquetería y número
- *      de guía (src/lib/shipping-carriers.ts). También sirve para CORREGIR
- *      la guía de un pedido ya enviado. Si notify = true, manda al cliente
- *      el correo "Tu pedido va en camino".
- *    - updateOrderStatus ya NO acepta ENVIADO (se usa shipOrder, que exige
- *      la guía). Al pasar a ENTREGADO guarda la fecha y, si notify = true,
- *      manda el correo "Tu pedido fue entregado".
- *    - shipReservation: lo mismo para apartados liquidados con envío.
- *    - getAllOrders / getAllReservations devuelven también la guía.
- *    Los correos salen con after() (después de responder) y, si fallan, el
- *    cambio de estado se conserva igual.
+ *  CAMBIO DE LA ETAPA 10 — LOS ENVÍOS SE MUDARON A /admin/envios:
+ *    - Se quitaron shipOrder y shipReservation, y updateOrderStatus ya no
+ *      acepta ENVIADO ni ENTREGADO: esos estados los pone el HISTORIAL del
+ *      envío (src/actions/admin-shipping.ts), que además guarda guía, fechas,
+ *      costo real y avisa al cliente en cada cambio.
+ *    - getAllOrders / getAllReservations devuelven el resumen del envío
+ *      (estado, paquetería y guía) desde la tabla shipments.
  *
  *  CAMBIO DE LA ETAPA 5 — getAllReservations trae también la ENTREGA de los
  *  apartados completados: método (recoger / envío), costo y dirección de
@@ -42,14 +37,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { after } from "next/server";
 import { isCurrentUserAdmin } from "@/lib/auth";
-import { parseShipmentInput } from "@/lib/shipping-carriers";
-import {
-  sendOrderShippedEmail,
-  sendOrderDeliveredEmail,
-  sendReservationShippedEmail,
-} from "@/lib/email/transactional";
 import type { DeliveryAddress } from "@/lib/reservation-delivery";
 import {
   restoreStock,
@@ -77,11 +65,10 @@ interface AdminOrder {
   itemCount: number;
   total: number;
   status: string;
-  /** Envío (Etapa 6B). */
-  carrier: string | null;
+  /** Resumen del envío (Etapa 10); null = aún no se registra. */
+  shipmentStatus: string | null;
+  carrierName: string | null;
   trackingNumber: string | null;
-  shippedAt: string | null;
-  deliveredAt: string | null;
 }
 
 export async function getAllOrders(): Promise<AdminOrder[]> {
@@ -89,7 +76,10 @@ export async function getAllOrders(): Promise<AdminOrder[]> {
 
   const rows = await prisma.order.findMany({
     orderBy: { createdAt: "desc" },
-    include: { items: true },
+    include: {
+      items: true,
+      shipment: { select: { status: true, trackingNumber: true, carrier: { select: { nameEs: true } } } },
+    },
   });
 
   return rows.map((order) => ({
@@ -100,10 +90,9 @@ export async function getAllOrders(): Promise<AdminOrder[]> {
     itemCount: order.items.reduce((sum, i) => sum + i.quantity, 0),
     total: order.total,
     status: order.status,
-    carrier: order.carrier,
-    trackingNumber: order.trackingNumber,
-    shippedAt: order.shippedAt ? order.shippedAt.toISOString() : null,
-    deliveredAt: order.deliveredAt ? order.deliveredAt.toISOString() : null,
+    shipmentStatus: order.shipment?.status ?? null,
+    carrierName: order.shipment?.carrier?.nameEs ?? null,
+    trackingNumber: order.shipment?.trackingNumber ?? null,
   }));
 }
 
@@ -117,19 +106,12 @@ type OrderChangeResult = {
 
 /**
  * Cambia el estado de un pedido y ajusta el stock si entra o sale de
- * CANCELADO (ver la cabecera). `extraData` agrega campos al mismo guardado
- * (guía, fechas de envío/entrega). Uso interno: no se exporta, así que solo
- * la llaman las acciones de abajo, que ya verificaron que eres admin.
+ * CANCELADO (ver la cabecera). Uso interno: no se exporta, así que solo la
+ * llama updateOrderStatus, que ya verificó que eres admin.
  */
 async function changeOrderStatus(
   orderId: string,
   newStatus: OrderStatusValue,
-  extraData: {
-    carrier?: string;
-    trackingNumber?: string | null;
-    shippedAt?: Date;
-    deliveredAt?: Date;
-  } = {},
 ): Promise<OrderChangeResult> {
   try {
     let previousStatus = "";
@@ -160,7 +142,7 @@ async function changeOrderStatus(
 
       await tx.order.update({
         where: { id: orderId },
-        data: { status: newStatus, ...extraData },
+        data: { status: newStatus },
       });
       return shortage;
     });
@@ -174,64 +156,21 @@ async function changeOrderStatus(
 
 /**
  * Cambia el estado de un pedido desde el selector del panel.
- *   - ENVIADO no se acepta aquí: se usa shipOrder (pide la guía).
- *   - ENTREGADO guarda la fecha de entrega y, con notify = true, avisa al
- *     cliente por correo (solo si antes NO estaba entregado).
+ * ENVIADO y ENTREGADO NO se aceptan aquí (Etapa 10): los pone el historial
+ * del envío en /admin/envios/[id], que exige paquetería y guía.
  */
 export async function updateOrderStatus(
   orderId: string,
   status: string,
-  options: { notify?: boolean } = {},
 ): Promise<{ success: boolean; stockShortage?: boolean }> {
   if (!(await isCurrentUserAdmin())) return { success: false };
   if (!ORDER_STATUSES.includes(status as OrderStatusValue)) {
     return { success: false };
   }
   const newStatus = status as OrderStatusValue;
-  if (newStatus === "ENVIADO") return { success: false };
+  if (newStatus === "ENVIADO" || newStatus === "ENTREGADO") return { success: false };
 
-  const result = await changeOrderStatus(
-    orderId,
-    newStatus,
-    newStatus === "ENTREGADO" ? { deliveredAt: new Date() } : {},
-  );
-
-  if (
-    result.success &&
-    newStatus === "ENTREGADO" &&
-    result.previousStatus !== "ENTREGADO" &&
-    options.notify
-  ) {
-    after(() => sendOrderDeliveredEmail(orderId));
-  }
-
-  return { success: result.success, stockShortage: result.stockShortage };
-}
-
-/**
- * Marca un pedido como ENVIADO con su paquetería y guía (o corrige la guía
- * de uno ya enviado). Con notify = true manda "Tu pedido va en camino".
- */
-export async function shipOrder(
-  orderId: string,
-  shipment: unknown,
-  notify: boolean,
-): Promise<{ success: boolean; stockShortage?: boolean; error?: "invalidShipment" }> {
-  if (!(await isCurrentUserAdmin())) return { success: false };
-
-  const data = parseShipmentInput(shipment);
-  if (!data) return { success: false, error: "invalidShipment" };
-
-  const result = await changeOrderStatus(orderId, "ENVIADO", {
-    carrier: data.carrier,
-    trackingNumber: data.trackingNumber,
-    shippedAt: new Date(),
-  });
-
-  if (result.success && notify) {
-    after(() => sendOrderShippedEmail(orderId));
-  }
-
+  const result = await changeOrderStatus(orderId, newStatus);
   return { success: result.success, stockShortage: result.stockShortage };
 }
 
@@ -256,7 +195,7 @@ interface AdminReservation {
   expiresAt: string;
   /** "pickup" | "shipping" | null (se llena al completar). */
   deliveryMethod: string | null;
-  /** "estandar" | "express" | null. */
+  /** Slug del método de envío (shipping_methods) o null. */
   shippingMethodId: string | null;
   /** Costo del envío cobrado (0 si recoge o si aún no se completa). */
   shippingCost: number;
@@ -265,10 +204,12 @@ interface AdminReservation {
   completedAt: string | null;
   /** true si el resto se cobró con PayPal; false si se marcó a mano. */
   paidOnline: boolean;
-  /** Envío de la pieza (Etapa 6B). */
-  carrier: string | null;
+  /** Resumen del envío de la pieza (Etapa 10); null = aún no se registra. */
+  shipmentStatus: string | null;
+  carrierName: string | null;
   trackingNumber: string | null;
-  shippedAt: string | null;
+  /** Nombre del método de envío pagado (de la tabla shipping_methods). */
+  shippingMethodLabel: string | null;
 }
 
 export async function getAllReservations(): Promise<AdminReservation[]> {
@@ -278,8 +219,11 @@ export async function getAllReservations(): Promise<AdminReservation[]> {
     orderBy: { createdAt: "desc" },
     include: {
       profile: { select: { firstName: true, lastName: true, email: true } },
+      shipment: { select: { status: true, trackingNumber: true, carrier: { select: { nameEs: true } } } },
     },
   });
+  const methods = await prisma.shippingMethod.findMany({ select: { slug: true, nameEs: true } });
+  const methodName = new Map(methods.map((m) => [m.slug, m.nameEs]));
 
   const now = Date.now();
 
@@ -308,9 +252,12 @@ export async function getAllReservations(): Promise<AdminReservation[]> {
       shippingAddress: (r.shippingAddress as unknown as DeliveryAddress | null) ?? null,
       completedAt: r.completedAt ? r.completedAt.toISOString() : null,
       paidOnline: r.completionPaypalOrderId !== null,
-      carrier: r.carrier,
-      trackingNumber: r.trackingNumber,
-      shippedAt: r.shippedAt ? r.shippedAt.toISOString() : null,
+      shipmentStatus: r.shipment?.status ?? null,
+      carrierName: r.shipment?.carrier?.nameEs ?? null,
+      trackingNumber: r.shipment?.trackingNumber ?? null,
+      shippingMethodLabel: r.shippingMethodId
+        ? (methodName.get(r.shippingMethodId) ?? r.shippingMethodId)
+        : null,
     };
   });
 }
@@ -360,46 +307,4 @@ export async function updateReservationStatus(
     console.error("updateReservationStatus:", error);
     return { success: false };
   }
-}
-
-/**
- * Marca como ENVIADA la pieza de un apartado liquidado con envío a domicilio
- * (o corrige su guía). Con notify = true manda al cliente "Tu pieza va en
- * camino". El estado del apartado sigue siendo COMPLETADO: el envío se
- * registra con la fecha shippedAt.
- */
-export async function shipReservation(
-  reservationId: string,
-  shipment: unknown,
-  notify: boolean,
-): Promise<{ success: boolean; error?: "invalidShipment" | "notShippable" }> {
-  if (!(await isCurrentUserAdmin())) return { success: false };
-
-  const data = parseShipmentInput(shipment);
-  if (!data) return { success: false, error: "invalidShipment" };
-
-  try {
-    // Solo apartados COMPLETADOS con envío a domicilio.
-    const updated = await prisma.reservation.updateMany({
-      where: {
-        id: reservationId,
-        status: "COMPLETADO",
-        deliveryMethod: "shipping",
-      },
-      data: {
-        carrier: data.carrier,
-        trackingNumber: data.trackingNumber,
-        shippedAt: new Date(),
-      },
-    });
-    if (updated.count !== 1) return { success: false, error: "notShippable" };
-  } catch (error) {
-    console.error("shipReservation:", error);
-    return { success: false };
-  }
-
-  if (notify) {
-    after(() => sendReservationShippedEmail(reservationId));
-  }
-  return { success: true };
 }

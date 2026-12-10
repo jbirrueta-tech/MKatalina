@@ -1,18 +1,15 @@
 /**
  * ============================================================================
- *  MKatalina · Entrega al completar un apartado · Fase 13 · Etapas 5 y 7
+ *  MKatalina · Entrega al completar un apartado · Fase 13 · Etapas 5, 7 y 10
  * ============================================================================
  *
  *  Reglas de CÓMO recibe el cliente su pieza cuando paga el 80% restante:
  *
  *    - "pickup"   → recoge en tienda. Sin costo, sin dirección.
- *    - "shipping" → envío a domicilio, en México o (desde la Etapa 7) en
- *                   cualquier país. Necesita un método de envío válido PARA
- *                   ESE PAÍS y una dirección completa. El envío se SUMA al
- *                   cobro con las mismas tarifas del checkout
- *                   (src/lib/shipping-rates.ts):
- *                     México → estándar $99 / express $199
- *                     Extranjero → DHL Express con precio por zona
+ *    - "shipping" → envío a domicilio, en México o en cualquier país. Necesita
+ *                   un método de envío válido PARA ESE DESTINO y una dirección
+ *                   completa. El envío se SUMA al cobro con las mismas tarifas
+ *                   del checkout.
  *
  *  Lo usan los dos lados:
  *    - El modal (CompleteReservationModal) arma el objeto con estos tipos y
@@ -21,9 +18,10 @@
  *      con parseCompletionDelivery() y calcula el monto a cobrar por su
  *      cuenta: nunca usa un total que venga del navegador.
  *
- *  CAMBIO DE LA ETAPA 7: la dirección es la internacional de
- *  src/lib/address.ts (país, lada, estado/provincia y código postal libres),
- *  la misma del checkout, con las mismas reglas.
+ *  CAMBIO DE LA ETAPA 10: las tarifas ya no están en el código; ambas
+ *  funciones reciben el ShippingConfig (de la base). El destino incluye el
+ *  código postal, porque un método puede limitarse a ciertos CP (la entrega
+ *  local en Mazatlán).
  *
  *  Sin secretos: se puede importar desde el navegador.
  * ============================================================================
@@ -32,7 +30,7 @@
 import { validateAddress, type ShippingAddress } from "@/lib/address";
 import {
   getShippingCost,
-  isShippingMethodId,
+  type ShippingConfig,
   type ShippingMethodId,
 } from "@/lib/shipping-rates";
 
@@ -50,11 +48,14 @@ export type CompletionDelivery =
 
 /**
  * Costo del envío en pesos (0 si recoge en tienda, o si el método no aplica
- * al país; en ese caso parseCompletionDelivery ya lo habría rechazado).
+ * al destino; en ese caso parseCompletionDelivery ya lo habría rechazado).
  */
-export function completionShippingCost(delivery: CompletionDelivery): number {
+export function completionShippingCost(
+  config: ShippingConfig,
+  delivery: CompletionDelivery,
+): number {
   if (delivery.method !== "shipping") return 0;
-  return getShippingCost(delivery.address.country, delivery.shippingMethodId) ?? 0;
+  return getShippingCost(config, delivery.address, delivery.shippingMethodId) ?? 0;
 }
 
 /**
@@ -62,20 +63,23 @@ export function completionShippingCost(delivery: CompletionDelivery): number {
  * con lada), o null si no es válida (el servidor responde "invalid" y NO
  * cobra).
  */
-export function parseCompletionDelivery(raw: unknown): CompletionDelivery | null {
+export function parseCompletionDelivery(
+  config: ShippingConfig,
+  raw: unknown,
+): CompletionDelivery | null {
   if (typeof raw !== "object" || raw === null) return null;
   const input = raw as Record<string, unknown>;
 
   if (input.method === "pickup") return { method: "pickup" };
 
   if (input.method === "shipping") {
-    if (!isShippingMethodId(input.shippingMethodId)) return null;
+    if (typeof input.shippingMethodId !== "string") return null;
 
     const checked = validateAddress(input.address);
     if (!checked.ok) return null;
 
-    // El método debe existir para ESE país (ej. "express" solo en México).
-    if (getShippingCost(checked.data.country, input.shippingMethodId) === null) {
+    // El método debe ofrecerse para ESE destino (país, zona y CP).
+    if (getShippingCost(config, checked.data, input.shippingMethodId) === null) {
       return null;
     }
 

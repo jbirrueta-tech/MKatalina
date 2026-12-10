@@ -7,9 +7,9 @@
  *   1. Contacto ........ correo
  *   2. Datos personales  nombre, apellido y teléfono con lada (PhoneField)
  *   3. Dirección ....... país + dirección internacional (AddressFields) + notas
- *   4. Método de envío . según el país: México → estándar / express;
- *                        extranjero → DHL Express con precio por zona, más el
- *                        aviso de impuestos de importación.
+ *   4. Método de envío . los que la tienda ofrece para ese destino (país y
+ *                        código postal), más el aviso de impuestos de
+ *                        importación en envíos al extranjero.
  *
  * CAMBIOS DE LA ETAPA 7 (antes solo aceptaba direcciones de México):
  *   - País de entrega con TODOS los países; la lada del teléfono lo sigue
@@ -20,6 +20,11 @@
  *     servidor antes de cobrar). validateCheckoutField las aplica y devuelve
  *     el mensaje ya traducido.
  *   - Los métodos de envío y precios vienen de src/lib/shipping-rates.ts.
+ *
+ * CAMBIO DE LA ETAPA 10: las tarifas viven en la base (/admin/envios). La
+ * página calcula las opciones y pasa aquí la lista y el aviso de impuestos
+ * ya traducido (`customsNotice`; undefined = envío nacional). Si no hay
+ * ningún método para la dirección, se muestra un aviso en lugar de la lista.
  *
  * Los valores y errores viven en la página (checkout/page.tsx); este
  * componente solo los dibuja y avisa de los cambios.
@@ -40,11 +45,7 @@ import {
   type AddressField,
   type AddressValidationOptions,
 } from "@/lib/address";
-import {
-  CUSTOMS_NOTICE,
-  isInternational,
-  type ShippingOption,
-} from "@/lib/shipping-rates";
+import type { ShippingOption } from "@/lib/shipping-rates";
 import type {
   CheckoutFormData,
   FormErrors,
@@ -57,11 +58,15 @@ const COPY = {
     emailRequired: "El correo es obligatorio",
     emailInvalid: "Escribe un correo válido",
     phonePlaceholder: "Número sin lada",
+    noShipping:
+      "Por ahora no tenemos envío disponible para esta dirección. Revisa el país y el código postal, o escríbenos para ayudarte.",
   },
   en: {
     emailRequired: "Email is required",
     emailInvalid: "Enter a valid email",
     phonePlaceholder: "Number without country code",
+    noShipping:
+      "We don't have shipping available for this address yet. Check the country and postal code, or contact us and we'll help.",
   },
 } as const;
 
@@ -102,6 +107,8 @@ interface CheckoutFormProps {
   onChange: (field: keyof CheckoutFormData, value: string) => void;
   onBlur: (field: keyof CheckoutFormData) => void;
   onShippingMethodChange: (method: ShippingMethodId) => void;
+  /** Aviso de impuestos ya traducido; undefined en envíos nacionales. */
+  customsNotice?: string;
 }
 
 export function CheckoutForm({
@@ -114,11 +121,11 @@ export function CheckoutForm({
   onChange,
   onBlur,
   onShippingMethodChange,
+  customsNotice,
 }: CheckoutFormProps) {
   const t = useTranslations("checkoutForm");
   const locale = useLocale();
   const copy = locale === "en" ? COPY.en : COPY.es;
-  const international = isInternational(formData.country);
 
   const inputClass = (field: keyof CheckoutFormData) =>
     cn(
@@ -265,6 +272,13 @@ export function CheckoutForm({
           {t("shippingMethodHeading")}
         </h2>
 
+        {shippingOptions.length === 0 && (
+          <p className="flex items-start gap-2 p-4 border border-dashed border-input rounded-md text-sm text-muted-foreground">
+            <Info className="h-4 w-4 flex-shrink-0 text-accent mt-0.5" aria-hidden="true" />
+            <span>{copy.noShipping}</span>
+          </p>
+        )}
+
         <div className="space-y-3" role="radiogroup" aria-label={t("shippingMethodAriaLabel")}>
           {shippingOptions.map((method) => {
             const isSelected = shippingMethod === method.id;
@@ -300,10 +314,10 @@ export function CheckoutForm({
         </div>
 
         {/* Aviso de impuestos de importación (solo al extranjero) */}
-        {international && (
+        {customsNotice && (
           <p className="flex items-start gap-2 mt-4 text-xs text-muted-foreground">
             <Info className="h-4 w-4 flex-shrink-0 text-accent" aria-hidden="true" />
-            <span>{CUSTOMS_NOTICE[locale === "en" ? "en" : "es"]}</span>
+            <span>{customsNotice}</span>
           </p>
         )}
       </section>

@@ -17,6 +17,8 @@
  *     /admin/productos/nuevo sigue marcando "Productos" (Etapa 4B).
  *
  * Etapa 4A: se añadió la pestaña "Productos".
+ * Etapa 10: se añadió "Envíos" (seguimiento de cada envío y configuración de
+ * tarifas, zonas y paqueterías; /admin/envios/…). Sub-pestañas en ShippingNav.
  * Etapa 9A: se añadió "Catálogo" (tipos, colecciones, colores y materiales;
  * /admin/catalogo/…). Sus sub-pestañas viven en CatalogNav.tsx.
  * ============================================================================
@@ -32,6 +34,7 @@ const COPY = {
   es: {
     orders: "Pedidos",
     reservations: "Apartados",
+    shipping: "Envíos",
     products: "Productos",
     catalog: "Catálogo",
     reviews: "Reseñas",
@@ -42,6 +45,7 @@ const COPY = {
   en: {
     orders: "Orders",
     reservations: "Reservations",
+    shipping: "Shipping",
     products: "Products",
     catalog: "Catalog",
     reviews: "Reviews",
@@ -59,6 +63,7 @@ export function AdminNav() {
   const tabs = [
     { href: "/admin", label: t.orders, exact: true },
     { href: "/admin/apartados", label: t.reservations, exact: false },
+    { href: "/admin/envios", label: t.shipping, exact: false },
     { href: "/admin/productos", label: t.products, exact: false },
     { href: "/admin/catalogo", label: t.catalog, exact: false },
     { href: "/admin/resenas", label: t.reviews, exact: false },

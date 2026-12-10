@@ -34,7 +34,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { getOptionalUser } from "@/lib/auth";
-import type { Reservation as PrismaReservation } from "@prisma/client";
+import type { Prisma, Reservation as PrismaReservation } from "@prisma/client";
+import { toPublicShipment } from "@/lib/shipments-db";
 import type {
   Reservation,
   DeliveryMethod,
@@ -58,8 +59,12 @@ function dbStatusToApp(status: string): "active" | "completed" | "cancelled" {
   }
 }
 
+type ReservationRow = PrismaReservation & {
+  shipment?: Prisma.ShipmentGetPayload<{ include: { carrier: true; events: true } }> | null;
+};
+
 /** Convierte una fila de la base al tipo Reservation que espera la app. */
-function toAppReservation(row: PrismaReservation): Reservation {
+function toAppReservation(row: ReservationRow): Reservation {
   return {
     id: row.id,
     userId: row.profileId,
@@ -71,6 +76,8 @@ function toAppReservation(row: PrismaReservation): Reservation {
     status: dbStatusToApp(row.status),
     deliveryMethod: (row.deliveryMethod as DeliveryMethod) ?? null,
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+    // Etapa 10: seguimiento público del envío (si ya se registró).
+    shipment: row.shipment ? toPublicShipment(row.shipment) : null,
   };
 }
 
@@ -88,6 +95,7 @@ export async function getMyReservations(): Promise<Reservation[]> {
   const rows = await prisma.reservation.findMany({
     where: { profileId: user.id },
     orderBy: { createdAt: "desc" },
+    include: { shipment: { include: { carrier: true, events: true } } },
   });
 
   return rows.map(toAppReservation);

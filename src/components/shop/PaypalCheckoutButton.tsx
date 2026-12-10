@@ -90,6 +90,8 @@ export function PaypalCheckoutButton(props: PaypalCheckoutButtonProps) {
       items: p.items.map((i) => ({ slug: i.slug, quantity: i.quantity })),
       shippingMethodId: p.shippingMethodId,
       country: p.formData.country,
+      // El CP también decide qué métodos aplican (Etapa 10: entrega local).
+      postalCode: p.formData.postalCode,
     });
     if (!res.paypalOrderId) {
       handledErrorRef.current = true;

@@ -20,7 +20,8 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "myAccount": "My account",
-    "search": "Search"
+    "search": "Search",
+    "trackOrder": "Track your order"
   },
   "language": {
     "switchTo": "Change language",
@@ -772,7 +773,8 @@
       "errorToast": {
         "title": "Check the marked fields",
         "description": "There are errors in the form"
-      }
+      },
+      "noShippingLabel": "Shipping unavailable"
     },
     "shippingMethods": {
       "estandar": {

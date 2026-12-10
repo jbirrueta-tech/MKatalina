@@ -20,7 +20,8 @@
     "openMenu": "Abrir menú",
     "closeMenu": "Cerrar menú",
     "myAccount": "Mi cuenta",
-    "search": "Buscar"
+    "search": "Buscar",
+    "trackOrder": "Rastrear pedido"
   },
   "language": {
     "switchTo": "Cambiar idioma",
@@ -772,7 +773,8 @@
       "errorToast": {
         "title": "Revisa los campos marcados",
         "description": "Hay errores en el formulario"
-      }
+      },
+      "noShippingLabel": "Envío no disponible"
     },
     "shippingMethods": {
       "estandar": {

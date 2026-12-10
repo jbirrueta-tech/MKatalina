@@ -23,6 +23,16 @@
  *     tiene lista, el estado es obligatorio (stateRequired).
  *   - Las reglas de validación son las de src/lib/address.ts.
  *
+ * CAMBIO DE LA ETAPA 10 — TARIFAS EN LA BASE:
+ *   - Las tarifas se piden al servidor (useShippingConfig) porque ya no
+ *     están en el código; mientras llegan, la página muestra el espacio
+ *     vacío de carga.
+ *   - Los métodos dependen del país Y del código postal (la entrega local
+ *     solo aparece con un CP de Mazatlán). Si el método elegido deja de
+ *     aplicar, se toma el primero disponible.
+ *   - Si ningún método aplica a la dirección, no se muestra el botón de
+ *     pago: el formulario explica por qué.
+ *
  * La confirmación sigue leyendo el snapshot de sessionStorage.
  * ============================================================================
  */
@@ -47,10 +57,11 @@ import {
   type ShippingMethodId,
 } from "@/types/checkout";
 import {
-  CUSTOMS_NOTICE,
+  customsNoticeText,
   getShippingOptions,
   isInternational,
 } from "@/lib/shipping-rates";
+import { useShippingConfig } from "@/hooks/use-shipping-config";
 import { toast } from "sonner";
 import { getLocalized } from "@/lib/i18n-helpers";
 import type { Locale } from "@/i18n/routing";
@@ -64,7 +75,7 @@ export default function CheckoutPage() {
 
   const [formData, setFormData] = useState<CheckoutFormData>(EMPTY_FORM_DATA);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [shippingMethodId, setShippingMethodId] = useState<ShippingMethodId>("estandar");
+  const [shippingMethodId, setShippingMethodId] = useState<ShippingMethodId>(""); // "" = el primero disponible
   // true cuando el cliente cambió la lada a mano (ya no sigue al país).
   const [phoneCountryTouched, setPhoneCountryTouched] = useState(false);
 
@@ -87,12 +98,33 @@ export default function CheckoutPage() {
     }
   }, [mounted, isEmpty, isCompleting, router]);
 
-  // Métodos de envío para el país elegido y el que está seleccionado.
-  const shippingOptions = getShippingOptions(formData.country, locale);
+  // Tarifas de la base (null mientras cargan).
+  const shippingConfig = useShippingConfig();
+
+  // Métodos para el destino elegido (país + CP) y el que está seleccionado.
+  const shippingOptions = shippingConfig
+    ? getShippingOptions(
+        shippingConfig,
+        { country: formData.country, postalCode: formData.postalCode },
+        locale,
+      )
+    : [];
   const selectedOption =
     shippingOptions.find((o) => o.id === shippingMethodId) ?? shippingOptions[0];
-  const shippingMethod: ShippingMethod = selectedOption;
+  // Sin métodos para esta dirección: resumen con envío en $0 y sin botón de
+  // pago (el formulario muestra el aviso).
+  const hasShipping = selectedOption !== undefined;
+  const shippingMethod: ShippingMethod = selectedOption ?? {
+    id: "",
+    label: t("noShippingLabel"),
+    description: "",
+    price: 0,
+  };
   const total = subtotal + shippingMethod.price;
+  const customsNotice =
+    shippingConfig && isInternational(formData.country)
+      ? customsNoticeText(shippingConfig, locale)
+      : undefined;
 
   const handleFieldChange = (field: keyof CheckoutFormData, value: string) => {
     if (field === "country") {
@@ -104,7 +136,6 @@ export default function CheckoutPage() {
         state: "",
         phoneCountry: phoneCountryTouched ? prev.phoneCountry : value,
       }));
-      setShippingMethodId(getShippingOptions(value, locale)[0].id);
       setErrors((prev) => {
         const next = { ...prev };
         delete next.country;
@@ -214,7 +245,7 @@ export default function CheckoutPage() {
     router.push(`/checkout/confirmacion?orden=${orderId}`);
   };
 
-  if (!mounted || (isEmpty && !isCompleting)) {
+  if (!mounted || !shippingConfig || (isEmpty && !isCompleting)) {
     return (
       <Container>
         <div className="h-96" aria-hidden="true" />
@@ -251,6 +282,7 @@ export default function CheckoutPage() {
                 onChange={handleFieldChange}
                 onBlur={handleFieldBlur}
                 onShippingMethodChange={setShippingMethodId}
+                customsNotice={customsNotice}
               />
             </div>
 
@@ -260,13 +292,9 @@ export default function CheckoutPage() {
                 subtotal={subtotal}
                 shippingMethod={shippingMethod}
                 total={total}
-                notice={
-                  isInternational(formData.country)
-                    ? CUSTOMS_NOTICE[locale === "en" ? "en" : "es"]
-                    : undefined
-                }
+                notice={customsNotice}
                 paymentButton={
-                  <PaypalCheckoutButton
+                  hasShipping && <PaypalCheckoutButton
                     items={preparedItems}
                     shippingMethodId={shippingMethod.id}
                     formData={formData}

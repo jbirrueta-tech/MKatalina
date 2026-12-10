@@ -21,7 +21,14 @@
  *      los guardaba tal como llegaban del navegador. Guarda el país y el
  *      teléfono completo con lada ("+1 2125551234").
  *    - El nombre del método de envío lo pone el servidor
- *      (shippingMethodLabel) en lugar de aceptar el texto del navegador.
+ *      (hoy methodLabel, de la base) en lugar de aceptar el texto del navegador.
+ *
+ *  CAMBIO DE LA ETAPA 10 — TARIFAS EN LA BASE:
+ *    Las tarifas ya no están en el código: cada cobro las lee de la base
+ *    (getShippingConfig, src/lib/shipping-config.ts) y valida también el
+ *    CÓDIGO POSTAL, porque hay métodos que solo aplican a ciertos CP (la
+ *    entrega local en Mazatlán). El nombre del método también sale de la
+ *    base (methodLabel).
  *
  *  CAMBIO DE LA ETAPA 6B: el apartado guarda el idioma del cliente
  *  (reservation.locale) al crearse, para que los avisos posteriores (como
@@ -83,7 +90,8 @@ import { VISIBLE_PRODUCT_WHERE } from "@/lib/product-visibility";
 import { getOptionalUser } from "@/lib/auth";
 import { Prisma } from "@prisma/client";
 import type { CheckoutFormData } from "@/types/checkout";
-import { getShippingCost, shippingMethodLabel } from "@/lib/shipping-rates";
+import { getShippingCost } from "@/lib/shipping-rates";
+import { getShippingConfig, methodLabel } from "@/lib/shipping-config";
 import { validateAddress } from "@/lib/address";
 import {
   RESERVATION_DEPOSIT_PERCENTAGE,
@@ -167,6 +175,11 @@ interface CreateOrderInput {
   shippingMethodId: string;
   /** País de entrega (Etapa 7): decide el costo del envío. */
   country: string;
+  /**
+   * Código postal (Etapa 10): algunos métodos solo aplican a ciertos CP
+   * (la entrega local en Mazatlán).
+   */
+  postalCode?: string;
 }
 
 /**
@@ -180,9 +193,14 @@ export async function createPaypalOrder(input: CreateOrderInput): Promise<{
 }> {
   try {
     const items = normalizeItems(input.items);
-    // Costo del envío para ese país y método (null = no aplica).
+    // Costo del envío para ese destino y método, con las tarifas de la
+    // base (null = no aplica).
     const shippingCost = getShippingCost(
-      String(input.country ?? "").toUpperCase(),
+      await getShippingConfig(),
+      {
+        country: String(input.country ?? "").toUpperCase(),
+        postalCode: String(input.postalCode ?? ""),
+      },
       String(input.shippingMethodId ?? ""),
     );
     if (items.length === 0 || shippingCost === null) {
@@ -259,9 +277,20 @@ export async function capturePaypalOrder(
   }
   const address = checked.data; // teléfono ya con lada
 
-  // Costo del envío para el país de la dirección (null = método no aplica).
+  // Costo del envío para la dirección, con las tarifas de la base
+  // (null = el método no aplica a ese destino).
   const shippingMethodId = String(input.shippingMethodId ?? "");
-  const shippingCost = getShippingCost(address.country, shippingMethodId);
+  let shippingCost: number | null;
+  let shippingLabel: string;
+  try {
+    shippingCost = getShippingCost(await getShippingConfig(), address, shippingMethodId);
+    // Nombre del método en el idioma de la compra (lo pone el servidor).
+    shippingLabel = await methodLabel(shippingMethodId, input.locale);
+  } catch (error) {
+    // Sin tarifas no se cobra nada.
+    console.error("capturePaypalOrder (tarifas):", error);
+    return { success: false, error: "serverError" };
+  }
   if (shippingCost === null) return { success: false, error: "invalid" };
 
   // Nombre congelado (traducido) que mandó el navegador, por slug.
@@ -324,7 +353,7 @@ export async function capturePaypalOrder(
           notes: f.notes || null,
           shippingMethodId,
           // Nombre del método en el idioma de la compra (lo pone el servidor).
-          shippingLabel: shippingMethodLabel(shippingMethodId, input.locale),
+          shippingLabel,
           shippingCost,
           subtotal,
           total: expectedTotal,
@@ -558,7 +587,8 @@ export async function createPaypalCompletionOrder(input: {
     const user = await getOptionalUser();
     if (!user) return { paypalOrderId: null, error: "notAuthenticated" };
 
-    const delivery = parseCompletionDelivery(input.delivery);
+    const config = await getShippingConfig();
+    const delivery = parseCompletionDelivery(config, input.delivery);
     if (!delivery) return { paypalOrderId: null, error: "invalid" };
 
     const row = await prisma.reservation.findFirst({
@@ -572,7 +602,7 @@ export async function createPaypalCompletionOrder(input: {
       return { paypalOrderId: null, error: "expired" };
     }
 
-    const amount = row.remainingAmount + completionShippingCost(delivery);
+    const amount = row.remainingAmount + completionShippingCost(config, delivery);
     if (amount <= 0) return { paypalOrderId: null, error: "invalid" };
 
     const paypalOrderId = await createPaypalOrderApi(amount);
@@ -601,10 +631,17 @@ export async function capturePaypalCompletionOrder(
   const user = await getOptionalUser();
   if (!user) return { success: false, error: "notAuthenticated" };
 
-  const delivery = parseCompletionDelivery(input.delivery);
+  let config: Awaited<ReturnType<typeof getShippingConfig>>;
+  try {
+    config = await getShippingConfig();
+  } catch (error) {
+    console.error("capturePaypalCompletionOrder (tarifas):", error);
+    return { success: false, error: "serverError" };
+  }
+  const delivery = parseCompletionDelivery(config, input.delivery);
   if (!delivery) return { success: false, error: "invalid" };
 
-  const shippingCost = completionShippingCost(delivery);
+  const shippingCost = completionShippingCost(config, delivery);
   const completedAt = new Date();
 
   // Datos que hacen falta después de la transacción (cobro y deshacer).

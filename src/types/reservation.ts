@@ -40,6 +40,8 @@
  * ─────────────────────────────────────────────────────────────────────
  */
 
+import type { PublicShipment } from "@/lib/shipment-status";
+
 /**
  * Constantes del sistema (sin cambios).
  */
@@ -72,6 +74,12 @@ export interface Reservation {
   status: "active" | "completed" | "cancelled";
   deliveryMethod: DeliveryMethod;
   completedAt: string | null;
+  /**
+   * Seguimiento del envío de la pieza (Etapa 10), solo en apartados
+   * liquidados con envío una vez que la tienda lo registra. Opcional porque
+   * el apartado recién creado en el navegador aún no lo trae.
+   */
+  shipment?: PublicShipment | null;
 }
 
 /**
