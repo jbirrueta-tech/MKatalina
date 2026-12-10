@@ -158,3 +158,63 @@ export async function resolveStoreCategoryHref(href: string): Promise<string> {
   if (tipos.includes(slug)) return href;
   return tipos.length > 0 ? `/${tipos[0]}` : "/";
 }
+
+/* ──────────────────── Colores y materiales (filtros) ──────────────────── */
+
+/**
+ * Una opción de filtro: lo que la tienda necesita de un color o un material.
+ *
+ * `slug` es el valor que viaja en la dirección (?color=dorado) y el que
+ * tienen los productos; `name` es la etiqueta visible en el idioma de la
+ * visita; `hex` solo lo traen los colores (null = multicolor o sin muestra).
+ */
+export interface StoreOption {
+  slug: string;
+  name: string;
+  hex: string | null;
+}
+
+/**
+ * Los colores del catálogo, en el orden del panel.
+ *
+ * Antes la barra de filtros tenía la lista escrita en el código
+ * ("plata-925", "oro-rosa", "dorado"…). Cuando el catálogo real se cargó
+ * desde el panel, con sus propios colores y materiales, las dos listas
+ * dejaron de coincidir: la tienda ofrecía filtros que ningún producto tenía
+ * y escondía los que sí. Ahora salen de las tablas colors y materials.
+ */
+export const getStoreColors = cache(async (locale: string): Promise<StoreOption[]> => {
+  try {
+    const rows = await prisma.color.findMany({
+      orderBy: [{ position: "asc" }, { nameEs: "asc" }],
+      select: { slug: true, nameEs: true, nameEn: true, hex: true },
+    });
+    return rows.map((row) => ({
+      slug: row.slug,
+      name: (locale === "en" ? row.nameEn : row.nameEs) || row.nameEs,
+      hex: row.hex,
+    }));
+  } catch (error) {
+    // Sin lista no se dibuja el grupo de filtros; el catálogo sigue en pie.
+    console.error("getStoreColors:", error);
+    return [];
+  }
+});
+
+/** Los materiales del catálogo, en el orden del panel. */
+export const getStoreMaterials = cache(async (locale: string): Promise<StoreOption[]> => {
+  try {
+    const rows = await prisma.material.findMany({
+      orderBy: [{ position: "asc" }, { nameEs: "asc" }],
+      select: { slug: true, nameEs: true, nameEn: true },
+    });
+    return rows.map((row) => ({
+      slug: row.slug,
+      name: (locale === "en" ? row.nameEn : row.nameEs) || row.nameEs,
+      hex: null,
+    }));
+  } catch (error) {
+    console.error("getStoreMaterials:", error);
+    return [];
+  }
+});

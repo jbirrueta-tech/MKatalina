@@ -190,8 +190,24 @@ export interface Product {
   images: ProductImage[];
   badge?: ProductBadgeType;
   href: string;
+  /**
+   * LEGADO: un solo material y un solo color, como texto.
+   *
+   * Se conservan porque los usan el buscador y el modal de apartado, pero
+   * para filtrar y para mostrar la ficha manda `materials` y `colors`: en la
+   * base una pieza puede tener VARIOS de cada uno, y de hecho los tiene.
+   */
   material: ProductMaterial;
   color: ProductColor;
+
+  /**
+   * Los materiales de la pieza, tal como están en la base (tabla materials,
+   * asignados desde el panel). `slug` es el valor que usan los filtros.
+   */
+  materials?: Array<{ slug: string; name: LocalizedString }>;
+
+  /** Los colores de la pieza. `hex` es su muestra, o null si no tiene. */
+  colors?: Array<{ slug: string; name: LocalizedString; hex: string | null }>;
   inStock: boolean;
   createdAt: string;
 

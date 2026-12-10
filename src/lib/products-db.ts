@@ -103,6 +103,9 @@ interface DbProductRow {
   images: DbImageRow[];
   /** Su tipo, para el enlace a la sección y su etiqueta bilingüe. */
   type?: DbTypeRow | null;
+  /** Sus materiales y colores reales (una pieza puede tener varios). */
+  materials?: { slug: string; nameEs: string; nameEn: string }[];
+  colors?: { slug: string; nameEs: string; nameEn: string; hex: string | null }[];
 }
 
 /**
@@ -113,6 +116,16 @@ interface DbProductRow {
 const withImages = {
   images: { orderBy: { position: "asc" as const } },
   type: { select: { slug: true, nameEs: true, nameEn: true } },
+  // Varios materiales y colores por pieza: son los que usan los filtros del
+  // catálogo y la ficha. La columna de texto `material`/`color` es legado.
+  materials: {
+    select: { slug: true, nameEs: true, nameEn: true },
+    orderBy: { position: "asc" as const },
+  },
+  colors: {
+    select: { slug: true, nameEs: true, nameEn: true, hex: true },
+    orderBy: { position: "asc" as const },
+  },
 };
 
 /** Badges que sí se guardan en la base ("agotado" se deduce del stock). */
@@ -147,6 +160,15 @@ function toProduct(row: DbProductRow, blocked: number = 0): Product {
     images: row.images.map((img) => ({ src: img.url, alt: img.alt })),
     // Sin piezas disponibles = "agotado", sin importar el badge guardado.
     badge: available <= 0 ? "agotado" : storedBadge,
+    materials: (row.materials ?? []).map((m) => ({
+      slug: m.slug,
+      name: { es: m.nameEs, en: m.nameEn },
+    })),
+    colors: (row.colors ?? []).map((c) => ({
+      slug: c.slug,
+      name: { es: c.nameEs, en: c.nameEn },
+      hex: c.hex,
+    })),
     typeSlug: row.type?.slug,
     typeName: row.type ? { es: row.type.nameEs, en: row.type.nameEn } : undefined,
     href: `/productos/${row.slug}`,
