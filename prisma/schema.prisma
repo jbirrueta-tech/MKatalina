@@ -712,3 +712,56 @@ model SiteSetting {
 
   @@map("site_settings")
 }
+
+/**
+ * SiteSection — las LISTAS de contenido del sitio.
+ *
+ * Hay partes del sitio que no son un texto suelto sino una lista que crece:
+ * las secciones de Políticas, Privacidad y Términos, las preguntas
+ * frecuentes, los valores de la marca y el equipo. Se agregan, se reordenan
+ * y se quitan, así que no caben en site_settings (una fila por clave fija).
+ *
+ * block: a qué lista pertenece la fila ("policies", "privacy", "terms"…).
+ * position: su lugar dentro de la lista; el panel lo renumera al mover.
+ *
+ * parentId: para las listas de DOS niveles. En las preguntas frecuentes, una
+ * categoría es una fila sin padre y cada pregunta es una fila que apunta a
+ * su categoría. En las listas de un solo nivel siempre va vacío.
+ *
+ * body: el cuerpo en un solo texto, con los párrafos separados por una línea
+ * en blanco (así se edita en el panel y así se vuelve a separar al mostrar).
+ *
+ * SI UNA LISTA NO TIENE NINGUNA FILA, el sitio muestra la lista que está hoy
+ * en el código. En cuanto tiene una, manda la base: es lo que permite
+ * empezar a editar sin tener que recapturar 26 secciones legales de golpe.
+ */
+model SiteSection {
+  id    String @id @default(uuid())
+  block String
+
+  /** Categoría a la que pertenece, en las listas de dos niveles. */
+  parentId String?
+
+  position Int @default(0)
+
+  titleEs String
+  titleEn String
+
+  /** Rol (equipo) u otro subtítulo; vacío donde no aplica. */
+  subtitleEs String @default("")
+  subtitleEn String @default("")
+
+  /** Párrafos separados por línea en blanco. */
+  bodyEs String @default("")
+  bodyEn String @default("")
+
+  /** Nombre del icono, solo en las listas que lo usan. */
+  icon String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([block, position])
+  @@index([parentId])
+  @@map("site_sections")
+}

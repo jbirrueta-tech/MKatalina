@@ -25,6 +25,7 @@ import { LegalPageLayout } from "@/components/static/LegalPageLayout";
 import { privacyContent } from "@/data/static-content";
 import { getLocalized } from "@/lib/i18n-helpers";
 import { routing, type Locale } from "@/i18n/routing";
+import { getLegalSections } from "@/lib/site-sections";
 import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -44,12 +45,19 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  /*
+   * Las secciones salen de la base (/admin/contenido). Mientras esa lista
+   * esté vacía se devuelve la del código, así que el documento se publica
+   * igual que antes; en cuanto tiene una sección, manda la base completa.
+   */
+  const sections = await getLegalSections("privacy");
+
   return (
     <LegalPageLayout
       hero={privacyContent.hero}
       lastUpdated={privacyContent.lastUpdated}
-      sections={privacyContent.sections}
+      sections={sections}
     />
   );
 }

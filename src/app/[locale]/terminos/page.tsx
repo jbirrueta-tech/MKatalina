@@ -29,6 +29,7 @@ import { LegalPageLayout } from "@/components/static/LegalPageLayout";
 import { termsContent } from "@/data/static-content";
 import { getLocalized } from "@/lib/i18n-helpers";
 import { routing, type Locale } from "@/i18n/routing";
+import { getLegalSections } from "@/lib/site-sections";
 import { localizedAlternates } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -48,12 +49,19 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  /*
+   * Las secciones salen de la base (/admin/contenido). Mientras esa lista
+   * esté vacía se devuelve la del código, así que el documento se publica
+   * igual que antes; en cuanto tiene una sección, manda la base completa.
+   */
+  const sections = await getLegalSections("terms");
+
   return (
     <LegalPageLayout
       hero={termsContent.hero}
       lastUpdated={termsContent.lastUpdated}
-      sections={termsContent.sections}
+      sections={sections}
     />
   );
 }
