@@ -18,15 +18,21 @@
  *   "El padre resuelve la traducción, el hijo solo muestra."
  *   Esto mantiene los componentes reutilizables y simples.
  *
+ * De dónde sale el contenido:
+ *   Los textos fijos (encabezados, historia, cierre) se editan en
+ *   /admin/textos; los valores de la marca y el equipo, en /admin/contenido,
+ *   porque son listas a las que se les agregan y quitan filas.
+ *
  * Sobre los iconos de la sección "values":
  *   Los iconos vienen como string ("Heart", "Sparkles", "MapPin"). Aquí
- *   los mapeamos a sus componentes de lucide-react. Si en el futuro
- *   agregamos más iconos, se añaden al mapping.
+ *   los mapeamos a sus componentes de lucide-react. Para agregar uno hay que
+ *   añadirlo tanto a este mapping como a VALUE_ICONS en site-sections.ts,
+ *   que es la lista que ofrece el panel; si no, el nombre no se guardaría.
  * ============================================================================
  */
 
 import type { Metadata } from "next";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 import { Heart, Sparkles, MapPin } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Container } from "@/components/layout/Container";
@@ -37,6 +43,7 @@ import { getLocalized } from "@/lib/i18n-helpers";
 import { routing, type Locale } from "@/i18n/routing";
 import { resolveStoreCategoryHref } from "@/lib/storefront-taxonomies";
 import { getSiteSettings } from "@/lib/site-settings";
+import { getAboutTeam, getAboutValues } from "@/lib/site-sections";
 import { localizedAlternates } from "@/lib/seo";
 
 /**
@@ -59,7 +66,6 @@ const ICON_MAP = {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await getLocale()) as Locale;
 
-  // Tomamos los textos directamente del aboutContent
   // Título y descripción desde /admin/textos, con respaldo al texto actual.
   const settings = await getSiteSettings();
   const title = settings.get("about.hero.title", locale);
@@ -119,10 +125,15 @@ export default async function AboutPage() {
       .filter(Boolean),
   };
 
+  /*
+    Los valores y el equipo se editan en /admin/contenido (valores y equipo).
+    Si esas listas están vacías en la base, las funciones devuelven las del
+    código, completas: ver el respaldo por lista entera en site-sections.ts.
+  */
   const values = {
-    eyebrow: getLocalized(aboutContent.values.eyebrow, locale),
-    title: getLocalized(aboutContent.values.title, locale),
-    items: aboutContent.values.items.map((item) => ({
+    eyebrow: settings.get("about.values.eyebrow", locale),
+    title: settings.get("about.values.title", locale),
+    items: (await getAboutValues()).map((item) => ({
       Icon: ICON_MAP[item.icon],
       title: getLocalized(item.title, locale),
       description: getLocalized(item.description, locale),
@@ -130,9 +141,9 @@ export default async function AboutPage() {
   };
 
   const team = {
-    eyebrow: getLocalized(aboutContent.team.eyebrow, locale),
-    title: getLocalized(aboutContent.team.title, locale),
-    members: aboutContent.team.members.map((member) => ({
+    eyebrow: settings.get("about.team.eyebrow", locale),
+    title: settings.get("about.team.title", locale),
+    members: (await getAboutTeam()).map((member) => ({
       name: member.name, // No localizado: los nombres no se traducen
       role: getLocalized(member.role, locale),
       bio: getLocalized(member.bio, locale),
@@ -234,9 +245,12 @@ export default async function AboutPage() {
                 <h3 className="font-display text-2xl font-medium mb-1">
                   {member.name}
                 </h3>
-                <p className="text-sm uppercase tracking-wider text-accent mb-4">
-                  {member.role}
-                </p>
+                {/* Sin rol capturado no se deja el renglón en blanco. */}
+                {member.role && (
+                  <p className="text-sm uppercase tracking-wider text-accent mb-4">
+                    {member.role}
+                  </p>
+                )}
                 <p className="text-base leading-relaxed text-foreground/85">
                   {member.bio}
                 </p>

@@ -37,7 +37,7 @@ const COPY = {
     reviews: "Reseñas",
     identity: "Identidad",
     texts: "Textos",
-    documents: "Documentos",
+    documents: "Contenido",
   },
   en: {
     orders: "Orders",

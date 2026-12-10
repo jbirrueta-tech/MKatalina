@@ -1,14 +1,17 @@
 /**
  * ============================================================================
- * PAGE: /[locale]/admin/contenido/[bloque] — MKATALINA · Editar un documento
+ * PAGE: /[locale]/admin/contenido/[bloque] — MKATALINA · Editar una lista
  * ============================================================================
  *
- * Las secciones de Políticas, Privacidad o Términos.
+ * Cualquiera de las listas de contenido: los documentos legales, las
+ * preguntas frecuentes y las listas de Quiénes somos.
  *
- *   1. [bloque] es la lista: policies, privacy o terms. Si no existe, 404.
- *   2. Se leen sus secciones de la base (pueden ser cero: entonces el sitio
- *      sigue publicando la versión del código).
- *   3. SectionsManager permite agregar, editar, reordenar y quitar.
+ *   1. [bloque] es la lista (policies, privacy, terms, faq, values, team).
+ *      Si no existe, 404.
+ *   2. Se leen sus filas de la base (pueden ser cero: entonces el sitio sigue
+ *      publicando la versión del código).
+ *   3. SectionsManager permite agregar, editar, reordenar y quitar. Qué
+ *      campos muestra lo dice la definición del bloque, no la página.
  *
  * force-dynamic: siempre lee lo último de la base.
  * Solo español, como el resto del panel.
@@ -18,7 +21,7 @@
 import { notFound } from "next/navigation";
 import { getAdminSections } from "@/actions/admin-site-sections";
 import { SectionsManager } from "@/components/admin/SectionsManager";
-import { getSectionBlockDef } from "@/lib/site-sections";
+import { getSectionBlockDef, VALUE_ICONS } from "@/lib/site-sections";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +42,15 @@ export default async function ContentBlockPage({
       block={def.block}
       label={def.label}
       where={def.where}
-      fallbackCount={def.fallback.length}
+      kind={def.kind}
+      rowLabel={def.rowLabel}
+      rowLabelPlural={def.rowLabelPlural}
+      titleLabel={def.titleLabel}
+      titleBilingual={def.titleBilingual}
+      bodyLabel={def.bodyLabel}
+      subtitleLabel={def.subtitleLabel}
+      iconOptions={def.hasIcon ? VALUE_ICONS : undefined}
+      fallbackCount={def.fallbackCount}
       initialSections={initialSections}
     />
   );

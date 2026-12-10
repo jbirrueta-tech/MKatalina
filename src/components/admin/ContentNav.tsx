@@ -1,8 +1,10 @@
 /**
- * Pestañas de /admin/contenido: un documento por pestaña.
+ * Pestañas de /admin/contenido: una lista de contenido por pestaña.
  *
- * Mismo patrón que CatalogNav. La lista de documentos llega como prop porque
- * su declaración (src/lib/site-sections.ts) es de servidor: lee la base.
+ * Mismo patrón que CatalogNav. La lista llega como prop porque su declaración
+ * (src/lib/site-sections.ts) es de servidor: lee la base y el texto del
+ * código. Así las pestañas salen de las mismas definiciones que el editor, y
+ * no hay una segunda lista que se pueda quedar atrás.
  */
 
 "use client";
@@ -10,19 +12,18 @@
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
-/** Los documentos editables, en el orden en que se muestran. */
-const BLOQUES: { block: string; label: string }[] = [
-  { block: "policies", label: "Políticas" },
-  { block: "privacy", label: "Privacidad" },
-  { block: "terms", label: "Términos" },
-];
+/** Una pestaña: la lista y su nombre corto. */
+export interface ContentTab {
+  block: string;
+  label: string;
+}
 
-export function ContentNav() {
+export function ContentNav({ bloques }: { bloques: ContentTab[] }) {
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-wrap gap-2" aria-label="Documentos del sitio">
-      {BLOQUES.map(({ block, label }) => {
+    <nav className="flex flex-wrap gap-2" aria-label="Contenido del sitio">
+      {bloques.map(({ block, label }) => {
         const href = `/admin/contenido/${block}`;
         const isActive = pathname === href;
         return (
