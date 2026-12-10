@@ -23,6 +23,7 @@ import { Container } from "@/components/layout/Container";
 import { Logo } from "@/components/layout/Logo";
 import { NewsletterForm } from "@/components/layout/NewsletterForm";
 import { getStoreTypes, getStoreCollections } from "@/lib/storefront-taxonomies";
+import { getSiteSettings } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
 interface FooterColumn {
@@ -120,20 +121,14 @@ function FacebookIcon({ className }: { className?: string }) {
 }
 
 /**
- * URLs sociales. Si los handles cambian en producción, actualízalos aquí.
+ * Redes sociales. La dirección sale de /admin/identidad; aquí solo queda
+ * qué icono le toca a cada una. Una red cuya dirección quede vacía en el
+ * panel y sin respaldo no se dibuja.
  */
-const socialLinks = [
-  {
-    name: "Instagram",
-    href: "https://instagram.com/mkatalina.mx",
-    Icon: InstagramIcon,
-  },
-  {
-    name: "Facebook",
-    href: "https://facebook.com/mkatalina.mx",
-    Icon: FacebookIcon,
-  },
-];
+const SOCIAL_ICONS = [
+  { name: "Instagram", settingKey: "social.instagram.url", Icon: InstagramIcon },
+  { name: "Facebook", settingKey: "social.facebook.url", Icon: FacebookIcon },
+] as const;
 
 const paymentMethods = ["Visa", "Mastercard", "PayPal", "Mercado Pago"];
 
@@ -147,6 +142,14 @@ export async function Footer() {
 
   // Columnas con la "Tienda" armada según los tipos activos del panel.
   const footerColumns = await buildFooterColumns(await getLocale());
+
+  // Redes desde la base; se omite la que no tenga dirección.
+  const settings = await getSiteSettings();
+  const socialLinks = SOCIAL_ICONS.map((social) => ({
+    name: social.name,
+    href: settings.raw(social.settingKey),
+    Icon: social.Icon,
+  })).filter((social) => social.href.length > 0);
 
   return (
     <footer className="bg-primary text-primary-foreground mt-24">
@@ -173,7 +176,7 @@ export async function Footer() {
           <div className="space-y-4">
             {/* Logo completo (arete + script + "collection"), tamaño amplio.
                 En fondo oscuro sale claro por currentColor. */}
-            <Logo size="xl" variant="full" />
+            <Logo imageUrl={settings.raw("brand.logo") || null} size="xl" variant="full" />
             <p className="text-sm text-primary-foreground/60 max-w-xs">
               {tFooter("tagline")}
             </p>
