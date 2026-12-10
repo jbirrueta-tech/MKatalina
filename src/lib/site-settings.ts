@@ -180,6 +180,15 @@ const TEXT_DEFS: SettingDef[] = [
   textoDeMensajes("home.hero.description", "Portada · texto de entrada", "homepage.hero.description", "portada", "textarea"),
   textoDeMensajes("home.hero.ctaPrimary", "Portada · botón principal", "homepage.hero.ctaPrimary", "portada"),
   textoDeMensajes("home.hero.ctaSecondary", "Portada · botón secundario", "homepage.hero.ctaSecondary", "portada"),
+  {
+    key: "home.hero.image",
+    label: "Portada · imagen hero",
+    help: "Foto editorial de la modelo luciendo la nueva colección. Si no subes nada, se muestra el marcador de posición de texto. Recomendado vertical 4:5, al menos 1200×1500 px.",
+    kind: "image",
+    group: "portada",
+    section: "textos",
+    fallback: "",
+  },
 
   textoDeMensajes("home.categories.eyebrow", "Secciones · frase sobre el título", "homepage.categoriesGrid.eyebrow", "portada"),
   textoDeMensajes("home.categories.title", "Secciones · título", "homepage.categoriesGrid.title", "portada"),

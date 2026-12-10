@@ -57,8 +57,12 @@ import { useShopHref } from "@/components/providers/CatalogProvider";
 
 /**
  * Hero — primera sección de la home, ahora Client Component bilingüe.
+ *
+ * `heroImageUrl` llega desde page.tsx (lee /admin/textos → "Portada ·
+ * imagen hero"). Con foto subida se dibuja esa imagen; sin ella se sigue
+ * mostrando el marcador de posición de texto de siempre.
  */
-export function Hero() {
+export function Hero({ heroImageUrl }: { heroImageUrl?: string | null }) {
   const t = useTranslations("homepage.hero");
   // A dónde llevan los botones de "ver la colección" (ver useShopHref).
   const shopHref = useShopHref();
@@ -135,7 +139,7 @@ export function Hero() {
             </div>
           </div>
 
-          {/* ─── COLUMNA DERECHA: IMAGEN HERO (placeholder) ─── */}
+          {/* ─── COLUMNA DERECHA: IMAGEN HERO ─── */}
           <div className="order-1 lg:order-2">
             <div
               className={cn(
@@ -144,16 +148,33 @@ export function Hero() {
                 "flex items-center justify-center"
               )}
             >
-              <div className="text-center px-8">
-                <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground mb-2">
-                  {t("imagePlaceholderEyebrow")}
-                </p>
-                <p className="font-display text-lg text-foreground">
-                  {t("imagePlaceholderTextLine1")}
-                  <br />
-                  {t("imagePlaceholderTextLine2")}
-                </p>
-              </div>
+              {heroImageUrl ? (
+                /*
+                  Foto subida desde /admin/textos. Se usa <img> y no <Image>
+                  de Next.js a propósito: la foto vive en el bucket de
+                  Supabase, igual que las fotos de los tipos en
+                  CategoriesGrid, así que no depende de la lista de dominios
+                  permitidos para optimización.
+                */
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={heroImageUrl}
+                  alt={t("imagePlaceholderTextLine1") + " " + t("imagePlaceholderTextLine2")}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              ) : (
+                /* Sin foto todavía: el marcador de posición de texto. */
+                <div className="text-center px-8">
+                  <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground mb-2">
+                    {t("imagePlaceholderEyebrow")}
+                  </p>
+                  <p className="font-display text-lg text-foreground">
+                    {t("imagePlaceholderTextLine1")}
+                    <br />
+                    {t("imagePlaceholderTextLine2")}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>
