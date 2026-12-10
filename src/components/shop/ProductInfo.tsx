@@ -30,6 +30,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { Star } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { formatPrice } from "@/lib/format";
 import { getLocalized } from "@/lib/i18n-helpers";
@@ -43,6 +44,7 @@ interface ProductInfoProps {
 export function ProductInfo({ product }: ProductInfoProps) {
   const locale = useLocale() as Locale;
   const t = useTranslations("product");
+  const tCollections = useTranslations("collections");
 
   /**
    * Resolver el nombre y la descripción al locale activo.
@@ -88,6 +90,25 @@ export function ProductInfo({ product }: ProductInfoProps) {
       <h1 className="font-display text-4xl md:text-5xl font-medium tracking-tight leading-[1.1]">
         {productName}
       </h1>
+
+      {/*
+        Etiqueta de COLECCIÓN, con enlace a su página.
+        La colección agrupa piezas de distintos tipos (Gala de Invierno,
+        Jardín de Azahar…) y es opcional: las piezas "sin colección" no
+        muestran nada. Hasta ahora las colecciones existían solo en el
+        panel y no aparecían en ninguna parte de la tienda.
+      */}
+      {product.collectionSlug && product.collectionName && (
+        <p className="text-sm text-muted-foreground">
+          {tCollections("label")}:{" "}
+          <Link
+            href={`/colecciones/${product.collectionSlug}`}
+            className="text-foreground underline underline-offset-4 hover:text-accent transition-colors"
+          >
+            {getLocalized(product.collectionName, locale)}
+          </Link>
+        </p>
+      )}
 
       {/*
         Rating. Solo se muestra si la pieza YA TIENE reseñas publicadas: con

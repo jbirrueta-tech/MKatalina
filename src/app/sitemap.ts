@@ -22,7 +22,10 @@
 
 import type { MetadataRoute } from "next";
 import { getAllProductSlugs } from "@/lib/products-db";
-import { getStoreTypeSlugs } from "@/lib/storefront-taxonomies";
+import {
+  getStoreTypeSlugs,
+  getStoreCollectionSlugs,
+} from "@/lib/storefront-taxonomies";
 import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/seo";
 
@@ -84,8 +87,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
    * no existe. Vuelve solo al reactivar el tipo.
    */
   const categoryPaths = (await getStoreTypeSlugs()).map((slug) => `/${slug}`);
+
+  /* ─── COLECCIONES (solo las activas) ───
+   * El índice y una entrada por colección. Una colección desactivada
+   * responde 404, así que no se anuncia; vuelve al reactivarla.
+   */
+  const collectionSlugs = await getStoreCollectionSlugs();
+  const collectionPaths =
+    collectionSlugs.length > 0
+      ? ["/colecciones", ...collectionSlugs.map((slug) => `/colecciones/${slug}`)]
+      : [];
   const categoryEntries = categoryPaths.flatMap((path) =>
     generateEntriesForPath(path, { priority: 0.9, changeFrequency: "daily" }),
+  );
+
+  const collectionEntries = collectionPaths.flatMap((path) =>
+    generateEntriesForPath(path, { priority: 0.7, changeFrequency: "weekly" }),
   );
 
   /* ─── PRODUCTOS individuales (solo los visibles, desde la base) ─── */
@@ -113,6 +130,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...homeEntries,
     ...categoryEntries,
+    ...collectionEntries,
     ...productEntries,
     ...staticEntries,
   ];

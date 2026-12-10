@@ -6,6 +6,7 @@
   "nav": {
     "home": "Inicio",
     "shop": "Tienda",
+    "collections": "Colecciones",
     "earrings": "Aretes",
     "necklaces": "Collares",
     "bracelets": "Pulseras",
@@ -889,5 +890,13 @@
       "postalCodeRequired": "El código postal es obligatorio",
       "postalCodeInvalid": "Debe tener 5 dígitos"
     }
+  },
+  "collections": {
+    "eyebrow": "Colecciones",
+    "title": "Nuestras colecciones",
+    "subtitle": "Series pensadas como un conjunto: cada una reúne piezas de distintos tipos alrededor de una misma idea.",
+    "label": "Colección",
+    "filterGroup": "Colección",
+    "noCollection": "Sin colección"
   }
 }

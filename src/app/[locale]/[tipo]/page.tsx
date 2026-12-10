@@ -45,6 +45,7 @@ import {
   getStoreType,
   getStoreColors,
   getStoreMaterials,
+  getStoreCollections,
 } from "@/lib/storefront-taxonomies";
 import {
   absoluteUrl,
@@ -111,11 +112,19 @@ export default async function TypePage({
    * tablas colors y materials (lo que se edita en /admin/catalogo), para que
    * la barra de filtros ofrezca exactamente lo que las piezas tienen.
    */
-  const [products, materialOptions, colorOptions] = await Promise.all([
+  const [products, materialOptions, colorOptions, collections] = await Promise.all([
     getProductsByTypeSlug(type.slug),
     getStoreMaterials(locale),
     getStoreColors(locale),
+    getStoreCollections(locale),
   ]);
+
+  // Las colecciones, como opciones de filtro (slug + nombre).
+  const collectionOptions = collections.map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    hex: null,
+  }));
 
   // Migas de pan para SEO: Inicio → el tipo.
   const breadcrumbJsonLd = breadcrumbSchema([
@@ -137,6 +146,7 @@ export default async function TypePage({
         products={products}
         materialOptions={materialOptions}
         colorOptions={colorOptions}
+        collectionOptions={collectionOptions}
       />
     </>
   );

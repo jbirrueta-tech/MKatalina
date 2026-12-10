@@ -22,7 +22,7 @@ import { Link } from "@/i18n/navigation";
 import { Container } from "@/components/layout/Container";
 import { Logo } from "@/components/layout/Logo";
 import { NewsletterForm } from "@/components/layout/NewsletterForm";
-import { getStoreTypes } from "@/lib/storefront-taxonomies";
+import { getStoreTypes, getStoreCollections } from "@/lib/storefront-taxonomies";
 import { cn } from "@/lib/utils";
 
 interface FooterColumn {
@@ -66,16 +66,26 @@ const staticFooterColumns: FooterColumn[] = [
  * Si no queda ningún tipo activo, la columna no se dibuja.
  */
 async function buildFooterColumns(locale: string): Promise<FooterColumn[]> {
-  const types = await getStoreTypes(locale);
+  const [types, collections] = await Promise.all([
+    getStoreTypes(locale),
+    getStoreCollections(locale),
+  ]);
 
   const shopColumn: FooterColumn = {
     titleKey: "shop",
     // Nombres ya resueltos: vienen del panel, no de messages.json.
-    links: types.map((type) => ({
-      label: type.name,
-      translate: false,
-      href: type.href,
-    })),
+    links: [
+      ...types.map((type) => ({
+        label: type.name,
+        translate: false,
+        href: type.href,
+      })),
+      // "Colecciones" solo si hay alguna activa: es la única entrada del pie
+      // que lleva al índice en lugar de a una sección.
+      ...(collections.length > 0
+        ? [{ label: "collections", translate: true, href: "/colecciones" }]
+        : []),
+    ],
   };
 
   return shopColumn.links.length > 0

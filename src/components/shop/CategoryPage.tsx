@@ -68,6 +68,12 @@ interface CategoryPageProps {
   colorOptions?: StoreOption[];
 
   /**
+   * Colecciones activas, para el filtro. No se pasan en la página de una
+   * colección, que ya está filtrada por una.
+   */
+  collectionOptions?: StoreOption[];
+
+  /**
    * Productos visibles de la categoría, ya leídos de la base por la página
    * de servidor. Aquí solo se filtran, ordenan y paginan.
    */
@@ -80,6 +86,7 @@ export function CategoryPage({
   products,
   materialOptions = [],
   colorOptions = [],
+  collectionOptions = [],
 }: CategoryPageProps) {
   const locale = useLocale() as Locale;
 
@@ -104,6 +111,7 @@ export function CategoryPage({
   // Leer estado de la URL (filtros + sort + página)
   const activeMaterials = searchParams.get("material")?.split(",") ?? [];
   const activeColors = searchParams.get("color")?.split(",") ?? [];
+  const activeCollections = searchParams.get("coleccion")?.split(",") ?? [];
   const priceMin = Number(searchParams.get("precio_min")) || 0;
   const priceMax = Number(searchParams.get("precio_max")) || Infinity;
   const onlyInStock = searchParams.get("en_stock") === "true";
@@ -150,6 +158,18 @@ export function CategoryPage({
       ) {
         return false;
       }
+
+      /*
+       * Colección: una pieza tiene una o ninguna ("sin colección"). Las que
+       * no tienen quedan fuera en cuanto se marca cualquier colección, que
+       * es lo esperable: se está pidiendo ver una serie concreta.
+       */
+      if (
+        activeCollections.length > 0 &&
+        (!product.collectionSlug || !activeCollections.includes(product.collectionSlug))
+      ) {
+        return false;
+      }
       if (product.price < priceMin) return false;
       if (product.price > priceMax) return false;
       if (onlyInStock && !product.inStock) return false;
@@ -158,6 +178,7 @@ export function CategoryPage({
   }, [
     allProducts,
     activeMaterials,
+    activeCollections,
     activeColors,
     priceMin,
     priceMax,
@@ -228,6 +249,7 @@ export function CategoryPage({
             <FilterSidebar
               materialOptions={materialOptions}
               colorOptions={colorOptions}
+              collectionOptions={collectionOptions}
             />
           </div>
 

@@ -6,6 +6,7 @@
   "nav": {
     "home": "Home",
     "shop": "Shop",
+    "collections": "Collections",
     "earrings": "Earrings",
     "necklaces": "Necklaces",
     "bracelets": "Bracelets",
@@ -889,5 +890,13 @@
       "postalCodeRequired": "Postal code is required",
       "postalCodeInvalid": "Must be 5 digits"
     }
+  },
+  "collections": {
+    "eyebrow": "Collections",
+    "title": "Our collections",
+    "subtitle": "Series conceived as a whole: each one brings together pieces of different types around a single idea.",
+    "label": "Collection",
+    "filterGroup": "Collection",
+    "noCollection": "No collection"
   }
 }
