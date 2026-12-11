@@ -23,7 +23,9 @@
  *  SEGURIDAD: el usuario se resuelve SIEMPRE en el servidor. Ambas funciones
  *  solo devuelven pedidos del usuario logueado (filtran por profileId).
  *  Un pedido es un DOCUMENTO inmutable: muestra las copias congeladas
- *  (nombre, precio, envío) guardadas al comprar.
+ *  (nombre, precio, envío) guardadas al comprar. Excepción: la miniatura usa
+ *  la foto ACTUAL del producto (ver getOrderById), porque los archivos de
+ *  fotos reemplazadas se borran del bucket.
  * ============================================================================
  */
 
@@ -97,6 +99,27 @@ export async function getOrderById(orderId: string) {
 
   if (!order) return null;
 
+  // Foto ACTUAL de cada producto del pedido (la principal, position 0).
+  // imageSnapshot guarda la dirección de la foto al momento de comprar, pero
+  // cuando el admin reemplaza las fotos de un producto el panel borra los
+  // archivos viejos del bucket y esa dirección deja de existir. Por eso se
+  // muestra la foto actual y el snapshot queda solo como respaldo. Un
+  // producto con ventas nunca se borra (solo se archiva), así que casi
+  // siempre hay foto actual.
+  const slugs = [...new Set(order.items.map((item) => item.productSlug))];
+  const products = await prisma.product.findMany({
+    where: { slug: { in: slugs } },
+    select: {
+      slug: true,
+      images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
+    },
+  });
+  const currentImageBySlug = new Map<string, string>();
+  for (const product of products) {
+    const url = product.images[0]?.url;
+    if (url) currentImageBySlug.set(product.slug, url);
+  }
+
   return {
     id: order.id,
     createdAt: order.createdAt.toISOString(),
@@ -130,7 +153,7 @@ export async function getOrderById(orderId: string) {
       unitPrice: item.unitPrice,
       quantity: item.quantity,
       lineTotal: item.lineTotal,
-      image: item.imageSnapshot,
+      image: currentImageBySlug.get(item.productSlug) ?? item.imageSnapshot,
       category: item.categorySnapshot,
     })),
   };

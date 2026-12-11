@@ -69,6 +69,57 @@ function isOptimizableImage(src: string | null | undefined): boolean {
 
 type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrderById>>>;
 
+/**
+ * Miniatura de un renglón del pedido. Si no hay foto, es un placeholder o la
+ * foto no carga (por ejemplo, un archivo que ya no existe en el bucket), se
+ * muestra la inicial de la categoría en lugar de un ícono de imagen rota.
+ */
+function OrderItemThumb({
+  image,
+  name,
+  category,
+}: {
+  image: string | null;
+  name: string;
+  category: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  const isPlaceholder = !image || image.startsWith("/placeholder");
+
+  return (
+    <div className="relative w-12 h-14 flex-shrink-0 bg-secondary-subtle overflow-hidden rounded-sm">
+      {isPlaceholder || failed ? (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            {category?.[0] ?? "·"}
+          </span>
+        </div>
+      ) : isOptimizableImage(image) ? (
+        // Foto del bucket de productos: Next.js la reduce a 48 px
+        // en lugar de descargar la foto web completa (~300 KB).
+        <Image
+          src={image}
+          alt={name}
+          fill
+          sizes="48px"
+          className="object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        // Otra dirección (pedidos antiguos): se muestra tal cual,
+        // porque <Image> solo acepta los dominios de next.config.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt={name}
+          className="absolute inset-0 w-full h-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
+
 const COPY = {
   es: {
     back: "Volver a mis pedidos",
@@ -184,39 +235,14 @@ export default function OrderDetailPage() {
         </h2>
         <ul className="divide-y divide-border">
           {order.items.map((item) => {
-            const isPlaceholder =
-              !item.image || item.image.startsWith("/placeholder");
             return (
               <li key={item.slug} className="flex items-center gap-4 px-6 py-4">
-                {/* Miniatura (placeholder con inicial de categoría) */}
-                <div className="relative w-12 h-14 flex-shrink-0 bg-secondary-subtle overflow-hidden rounded-sm">
-                  {isPlaceholder ? (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                        {item.category?.[0] ?? "·"}
-                      </span>
-                    </div>
-                  ) : isOptimizableImage(item.image) ? (
-                    // Foto del bucket de productos: Next.js la reduce a 48 px
-                    // en lugar de descargar la foto web completa (~300 KB).
-                    <Image
-                      src={item.image!}
-                      alt={item.name}
-                      fill
-                      sizes="48px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    // Otra dirección (pedidos antiguos): se muestra tal cual,
-                    // porque <Image> solo acepta los dominios de next.config.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.image ?? ""}
-                      alt={item.name}
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
-                  )}
-                </div>
+                {/* Miniatura (foto actual del producto o inicial de categoría) */}
+                <OrderItemThumb
+                  image={item.image}
+                  name={item.name}
+                  category={item.category}
+                />
 
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{item.name}</p>
