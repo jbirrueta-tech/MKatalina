@@ -28,6 +28,8 @@
 
 "use client";
 
+import Image from "next/image";
+
 import { useEffect, useState } from "react";
 import { useLocale } from "next-intl";
 import { useParams } from "next/navigation";
@@ -40,6 +42,30 @@ import { ShipmentTracking } from "@/components/account/ShipmentTracking";
 import { formatPrice } from "@/lib/format";
 import { countryName } from "@/lib/countries";
 import type { Locale } from "@/i18n/routing";
+
+/**
+ * ¿La foto puede pasar por <Image> de Next.js? Solo si vive en la carpeta
+ * pública del bucket "product-images" de Supabase, que es lo único autorizado
+ * en next.config.ts (images.remotePatterns), con el mismo dominio. Cualquier otra dirección haría
+ * fallar <Image> con "hostname is not configured".
+ */
+const SUPABASE_HOST = process.env.NEXT_PUBLIC_SUPABASE_URL
+  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
+  : "odylqbhkokulqffwniuz.supabase.co"; // mismo respaldo que next.config.ts
+
+function isOptimizableImage(src: string | null | undefined): boolean {
+  if (!src) return false;
+  try {
+    const url = new URL(src);
+    return (
+      url.protocol === "https:" &&
+      url.hostname === SUPABASE_HOST &&
+      url.pathname.startsWith("/storage/v1/object/public/product-images/")
+    );
+  } catch {
+    return false;
+  }
+}
 
 type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrderById>>>;
 
@@ -170,7 +196,19 @@ export default function OrderDetailPage() {
                         {item.category?.[0] ?? "·"}
                       </span>
                     </div>
+                  ) : isOptimizableImage(item.image) ? (
+                    // Foto del bucket de productos: Next.js la reduce a 48 px
+                    // en lugar de descargar la foto web completa (~300 KB).
+                    <Image
+                      src={item.image!}
+                      alt={item.name}
+                      fill
+                      sizes="48px"
+                      className="object-cover"
+                    />
                   ) : (
+                    // Otra dirección (pedidos antiguos): se muestra tal cual,
+                    // porque <Image> solo acepta los dominios de next.config.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.image ?? ""}

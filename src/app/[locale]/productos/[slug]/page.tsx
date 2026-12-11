@@ -175,6 +175,14 @@ export async function generateMetadata({
     ? absoluteUrl(product.images[0].src)
     : (product.images[0]?.src ?? absoluteUrl("/og-default.svg"));
 
+  // Medidas que se anuncian a WhatsApp, Facebook, etc. Solo para fotos reales
+  // del bucket: son verticales 4:5 (estándar MKatalina, 1200×1500). Antes se
+  // anunciaba 1200×1200 y las redes podían recortar mal la vista previa.
+  // Para placeholders y la imagen por defecto no se anuncian medidas.
+  const hasStorageImage =
+    !!product.images[0] && !product.images[0].src.startsWith("/");
+  const ogImageSize = hasStorageImage ? { width: 1200, height: 1500 } : {};
+
   const productUrl = absoluteUrl(`/${locale}/productos/${product.slug}`);
 
   return {
@@ -200,8 +208,7 @@ export async function generateMetadata({
       images: [
         {
           url: imageUrl,
-          width: 1200,
-          height: 1200,
+          ...ogImageSize,
           alt: product.images[0]?.alt ?? productName,
         },
       ],
