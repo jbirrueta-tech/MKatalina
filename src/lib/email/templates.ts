@@ -8,6 +8,9 @@
  *
  *    orderConfirmationEmail       → pedido pagado (carrito).
  *    reservationDepositEmail      → anticipo del 20% pagado (apartado creado).
+ *    reservationHoldEmail         → (Etapa 10B) carrito guardado como
+ *                                   apartados sin anticipo porque no hay
+ *                                   envío al país del cliente.
  *    reservationCompletedEmail    → apartado liquidado (80% + envío).
  *
  *  Etapa 10 (avisos de envío, los dispara la tienda desde /admin/envios):
@@ -299,6 +302,102 @@ export function reservationDepositEmail(
 
   return {
     subject: t.subject(data.productName),
+    html: renderLayout({ locale, siteUrl, preheader: t.preheader, bodyHtml: body }),
+    text,
+  };
+}
+
+/* ════════════ 2B) APARTADOS SIN ANTICIPO (no hay envío al país) ════════════
+ * Etapa 10B: el cliente intentó comprar desde un país al que la tienda no
+ * envía por ahora y guardó su carrito como apartados SIN anticipo. Un solo
+ * correo con todas las piezas (cada una es un apartado APTD-… aparte).
+ */
+
+export interface ReservationHoldEmailData {
+  firstName: string | null;
+  pieces: { id: string; productName: string; price: number }[];
+  expiresAt: Date;
+}
+
+const HOLD_TEXT = {
+  es: {
+    subject: "Guardamos tu pedido en apartados · MKatalina",
+    preheader: "Por ahora no tenemos envío a tu país; tus piezas quedaron apartadas.",
+    title: "Tu pedido quedó en apartados",
+    intro:
+      "Por el momento no tenemos envío a tu país, así que guardamos las piezas de tu carrito como apartados, sin anticipo. Nadie más puede comprarlas mientras estén vigentes.",
+    pieces: "Piezas apartadas",
+    total: "Total por pagar",
+    deadlineTitle: "Vigencia",
+    deadline: (date: string) =>
+      `Tus apartados están vigentes hasta el <strong>${date}</strong>. Desde “Mis apartados” puedes pagarlos y elegir recogerlos en tienda o enviarlos a una dirección donde sí tengamos envío.`,
+    help: "¿Necesitas ayuda o quieres que te avisemos cuando tengamos envío a tu país? Responde a este correo o escríbenos a maria.katalina@mkatalina.com.",
+    policy: "Si no se pagan antes de esa fecha, los apartados vencen y las piezas vuelven a la tienda. No pagaste anticipo, así que no pierdes nada.",
+    cta: "Ver mis apartados",
+  },
+  en: {
+    subject: "We saved your order as reservations · MKatalina",
+    preheader: "We don't ship to your country yet; your pieces are on hold.",
+    title: "Your order is on hold",
+    intro:
+      "We don't currently ship to your country, so we saved the pieces in your cart as reservations, with no deposit. No one else can buy them while they're active.",
+    pieces: "Pieces on hold",
+    total: "Total due",
+    deadlineTitle: "Valid until",
+    deadline: (date: string) =>
+      `Your reservations are active until <strong>${date}</strong>. From “My reservations” you can pay for them and choose store pickup or shipping to an address where we do ship.`,
+    help: "Need help, or want us to let you know when we ship to your country? Reply to this email or write to maria.katalina@mkatalina.com.",
+    policy: "If they aren't paid by then, the reservations expire and the pieces go back on sale. You paid no deposit, so you lose nothing.",
+    cta: "View my reservations",
+  },
+} as const;
+
+export function reservationHoldEmail(
+  data: ReservationHoldEmailData,
+  locale: EmailLocale,
+  siteUrl: string,
+): RenderedEmail {
+  const t = HOLD_TEXT[locale];
+  const money = (n: number) => formatMoney(n, locale);
+  const deadline = formatDateTime(data.expiresAt, locale);
+  const url = `${siteUrl}/${locale}/mis-apartados`;
+  const total = data.pieces.reduce((sum, p) => sum + p.price, 0);
+
+  const body = [
+    heading(t.title),
+    paragraph(escapeHtml(greeting(data.firstName, locale))),
+    paragraph(escapeHtml(t.intro)),
+    label(t.pieces),
+    amountsTable([
+      ...data.pieces.map((p) => ({ label: `${p.productName} · ${p.id}`, value: money(p.price) })),
+      { label: t.total, value: money(total), strong: true },
+    ]),
+    label(t.deadlineTitle),
+    paragraph(t.deadline(escapeHtml(deadline))),
+    paragraph(escapeHtml(t.policy), { muted: true }),
+    paragraph(escapeHtml(t.help), { muted: true }),
+    button(t.cta, url),
+  ].join("");
+
+  const text = [
+    t.title,
+    "",
+    greeting(data.firstName, locale),
+    t.intro,
+    "",
+    `${t.pieces}:`,
+    ...data.pieces.map((p) => `- ${p.productName} (${p.id}): ${money(p.price)}`),
+    `${t.total}: ${money(total)}`,
+    "",
+    `${t.deadlineTitle}: ${deadline}`,
+    t.policy,
+    t.help,
+    "",
+    `${t.cta}: ${url}`,
+  ].join("\n");
+
+  return {
+    subject: t.subject,
     html: renderLayout({ locale, siteUrl, preheader: t.preheader, bodyHtml: body }),
     text,
   };

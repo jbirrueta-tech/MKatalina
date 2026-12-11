@@ -174,11 +174,14 @@ function ActiveContent({ reservation }: { reservation: Reservation }) {
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const { cancelReservation } = useReservations();
+  // Etapa 10B: apartado creado sin anticipo (no había envío al país).
+  const noDeposit = reservation.depositAmount === 0;
 
   const handleCancel = () => {
     cancelReservation(reservation.id);
     toast.success(t("toastCancelledTitle"), {
-      description: t("toastCancelledDescription"),
+      // Etapa 10B: sin anticipo no hay nada que "perder".
+      description: noDeposit ? t("toastCancelledNoDeposit") : t("toastCancelledDescription"),
     });
   };
 
@@ -206,7 +209,7 @@ function ActiveContent({ reservation }: { reservation: Reservation }) {
         <div>
           <p className="text-xs text-muted-foreground">{t("depositPaid")}</p>
           <p className="font-medium tabular-nums">
-            {formatPrice(reservation.depositAmount)}
+            {noDeposit ? t("noDeposit") : formatPrice(reservation.depositAmount)}
           </p>
         </div>
         <div>
@@ -243,7 +246,7 @@ function ActiveContent({ reservation }: { reservation: Reservation }) {
           )}
         >
           <p className="text-xs text-muted-foreground mb-3">
-            {t.rich("confirmCancelText", {
+            {noDeposit ? t("confirmCancelTextNoDeposit") : t.rich("confirmCancelText", {
               amount: formatPrice(reservation.depositAmount),
               strong: (chunks) => (
                 <strong className="text-foreground">{chunks}</strong>
@@ -348,12 +351,15 @@ function TerminalContent({
     <>
       <p className="text-sm text-muted-foreground mb-3">{message}</p>
 
-      <div>
-        <p className="text-xs text-muted-foreground">{t("depositLost")}</p>
-        <p className="font-medium tabular-nums text-destructive">
-          {formatPrice(reservation.depositAmount)}
-        </p>
-      </div>
+      {/* Etapa 10B: los apartados sin anticipo no pierden nada. */}
+      {reservation.depositAmount > 0 && (
+        <div>
+          <p className="text-xs text-muted-foreground">{t("depositLost")}</p>
+          <p className="font-medium tabular-nums text-destructive">
+            {formatPrice(reservation.depositAmount)}
+          </p>
+        </div>
+      )}
     </>
   );
 }

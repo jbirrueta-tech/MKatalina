@@ -49,6 +49,7 @@ export const getShippingConfig = cache(async (): Promise<ShippingConfig> => {
       nameEn: z.nameEn,
       countries: z.countries,
       isFallback: z.isFallback,
+      isActive: z.isActive,
     })),
     methods: methods.map((m) => ({
       slug: m.slug,

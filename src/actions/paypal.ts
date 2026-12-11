@@ -91,6 +91,7 @@ import { getOptionalUser } from "@/lib/auth";
 import { Prisma } from "@prisma/client";
 import type { CheckoutFormData } from "@/types/checkout";
 import { getShippingCost } from "@/lib/shipping-rates";
+import { makeBusinessId } from "@/lib/business-id";
 import { getShippingConfig, methodLabel } from "@/lib/shipping-config";
 import { validateAddress } from "@/lib/address";
 import {
@@ -136,13 +137,6 @@ export type CheckoutError =
 /** Formato simple de correo (el mismo criterio que el formulario). */
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Identificador de negocio con prefijo (MKTL- pedidos, APTD- apartados). */
-function makeBusinessId(prefix: "MKTL" | "APTD"): string {
-  return `${prefix}-${Date.now().toString(36).toUpperCase()}${Math.random()
-    .toString(36)
-    .substring(2, 6)
-    .toUpperCase()}`;
-}
 
 /**
  * Cobra una orden de PayPal SOLO si es por el monto esperado (Etapa 5).

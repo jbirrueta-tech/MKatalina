@@ -814,6 +814,12 @@ model ShippingZone {
   // otra zona. Solo puede haber una.
   isFallback Boolean @default(false)
 
+  // false = la tienda no envía a estos países por ahora (Etapa 10B). El
+  // checkout le muestra al cliente que no hay envío a su país y le ofrece
+  // guardar su pedido como apartados sin anticipo. Las tarifas se conservan
+  // para cuando se vuelva a activar.
+  isActive Boolean @default(true)
+
   position Int @default(0)
 
   rates ShippingRate[]
