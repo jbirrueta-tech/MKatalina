@@ -682,7 +682,10 @@
           "hours": "horas",
           "minute": "minuto",
           "minutes": "minutos"
-        }
+        },
+        "noDeposit": "Sin anticipo",
+        "confirmCancelTextNoDeposit": "¿Cancelar este apartado? La pieza vuelve a estar disponible para otros clientes.",
+        "toastCancelledNoDeposit": "La pieza volvió a la tienda"
       },
       "completed": {
         "totalPaid": "Total pagado",

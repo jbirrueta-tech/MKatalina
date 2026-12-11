@@ -14,6 +14,10 @@
  *     zona. Solo puede haber una.
  *   - Borrar una zona borra sus precios: los métodos dejan de ofrecerse ahí.
  *
+ *   - ACTIVA / DESACTIVADA (Etapa 10B): una zona desactivada conserva sus
+ *     precios, pero el checkout no ofrece envío a esos países. Al cliente
+ *     se le avisa y puede guardar su pedido como apartados sin anticipo.
+ *
  * Al final, el AVISO DE IMPUESTOS que ven los clientes del extranjero en el
  * checkout. Panel solo en español.
  * ============================================================================
@@ -41,7 +45,7 @@ const inputClass =
   "w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:border-ring";
 const labelClass = "block text-xs font-medium mb-1";
 
-const EMPTY_ZONE: AdminZone = { id: "", nameEs: "", nameEn: "", countries: [], isFallback: false };
+const EMPTY_ZONE: AdminZone = { id: "", nameEs: "", nameEn: "", countries: [], isFallback: false, isActive: true };
 
 function parseCodes(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).map((c) => c.trim().toUpperCase()).filter(Boolean))];
@@ -65,6 +69,7 @@ function ZoneForm({
   const [nameEn, setNameEn] = useState(zone.nameEn);
   const [countries, setCountries] = useState(zone.countries.join(", "));
   const [isFallback, setIsFallback] = useState(zone.isFallback);
+  const [isActive, setIsActive] = useState(zone.isActive);
   const [saving, setSaving] = useState(false);
 
   const codes = parseCodes(countries);
@@ -72,7 +77,7 @@ function ZoneForm({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const res = await saveShippingZone({ id: isNew ? undefined : zone.id, nameEs, nameEn, countries, isFallback });
+    const res = await saveShippingZone({ id: isNew ? undefined : zone.id, nameEs, nameEn, countries, isFallback, isActive });
     setSaving(false);
     if (!res.ok) return void toast.error(res.error);
     toast.success(isNew ? "Zona creada" : "Zona guardada");
@@ -94,11 +99,20 @@ function ZoneForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="border border-border rounded-md bg-card p-5 space-y-4">
+    <form
+      onSubmit={handleSubmit}
+      className={cn(
+        "border rounded-md bg-card p-5 space-y-4",
+        zone.isActive ? "border-border" : "border-dashed border-border opacity-80",
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <p className="font-medium">
           {isNew ? "Nueva zona" : zone.nameEs}
           {zone.isFallback && <span className="ml-2 text-xs text-accent">Resto del mundo</span>}
+          {!isNew && !zone.isActive && (
+            <span className="ml-2 text-xs text-destructive">Desactivada · sin envío</span>
+          )}
         </p>
         {!isNew && (
           <div className="flex items-center gap-1">
@@ -144,7 +158,11 @@ function ZoneForm({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="h-4 w-4 accent-accent" />
+          Activa (se envía a estos países)
+        </label>
         <label className="flex items-center gap-2 text-sm cursor-pointer mr-auto">
           <input type="checkbox" checked={isFallback} onChange={(e) => setIsFallback(e.target.checked)} className="h-4 w-4 accent-accent" />
           Resto del mundo (países que no estén en otra zona)
@@ -239,6 +257,8 @@ export default function ShippingZonesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground max-w-2xl">
           Cada país cae en una sola zona y paga el precio de esa zona (lo pones en Métodos y tarifas).
+          Si desactivas una zona, sus precios se conservan, pero el cliente de esos países ve que no hay
+          envío a su país y puede guardar su pedido como apartados sin anticipo (5 días).
           {!hasFallback && " Ahora no hay zona «resto del mundo»: los países que no estén en ninguna zona no pueden comprar."}
         </p>
         {!creating && <Button onClick={() => setCreating(true)}>Nueva zona</Button>}

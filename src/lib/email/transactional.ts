@@ -41,6 +41,7 @@ import {
   reservationDepositEmail,
   reservationCompletedEmail,
   shipmentUpdateEmail,
+  reservationHoldEmail,
   type EmailAddress,
 } from "./templates";
 import { buildTrackingLink, formatEstimatedDate } from "@/lib/shipment-status";
@@ -169,6 +170,50 @@ export async function sendReservationDepositEmail(
     await sendEmail({ to: reservation.profile.email, ...email });
   } catch (error) {
     console.error(`[email] Falló la confirmación del apartado ${reservationId}:`, error);
+  }
+}
+
+/* ─────────────── Apartados sin anticipo (Etapa 10B) ─────────────── */
+
+/**
+ * Confirmación de los apartados sin anticipo creados cuando no hay envío al
+ * país del cliente (holdCartAsReservations, src/actions/reservations.ts).
+ * Un solo correo para todas las piezas.
+ */
+export async function sendReservationHoldEmail(
+  reservationIds: string[],
+  localeInput?: string,
+): Promise<void> {
+  try {
+    const rows = await prisma.reservation.findMany({
+      where: { id: { in: reservationIds } },
+      include: { profile: { select: { email: true, firstName: true } } },
+      orderBy: { id: "asc" },
+    });
+    const first = rows[0];
+    if (!first?.profile) {
+      console.error(`[email] No se encontraron los apartados ${reservationIds.join(", ")}.`);
+      return;
+    }
+
+    const locale = toEmailLocale(first.locale ?? localeInput);
+    const email = reservationHoldEmail(
+      {
+        firstName: first.profile.firstName,
+        pieces: rows.map((r) => ({
+          id: r.id,
+          productName: readSnapshot(r.productSnapshot).name,
+          price: r.remainingAmount,
+        })),
+        expiresAt: first.expiresAt,
+      },
+      locale,
+      getSiteUrl(),
+    );
+
+    await sendEmail({ to: first.profile.email, ...email });
+  } catch (error) {
+    console.error("[email] Falló la confirmación de apartados sin anticipo:", error);
   }
 }
 

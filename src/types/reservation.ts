@@ -48,6 +48,15 @@ import type { PublicShipment } from "@/lib/shipment-status";
 export const RESERVATION_DURATION_DAYS = 5;
 export const RESERVATION_DEPOSIT_PERCENTAGE = 0.20; // 20%
 
+/**
+ * Etapa 10B — apartados SIN anticipo: cuando la tienda no envía al país del
+ * cliente, el checkout le ofrece guardar su carrito como apartados sin pagar
+ * nada (uno por pieza, misma vigencia de 5 días). Como bloquean piezas sin
+ * cobro, cada cliente puede tener a la vez como máximo este número de piezas
+ * apartadas así; evita que alguien deje inventario apartado gratis.
+ */
+export const MAX_NO_DEPOSIT_PIECES = 10;
+
 export type ReservationStatus = "active" | "completed" | "expired" | "cancelled";
 
 export type DeliveryMethod = "pickup" | "shipping" | null;

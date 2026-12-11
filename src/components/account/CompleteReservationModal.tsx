@@ -76,6 +76,8 @@ const COPY = {
     pickupDescription: "Sin costo · Te avisamos cuando esté lista",
     shippingDescription: "A México o al extranjero · el envío se suma al total",
     remaining: "Resto del producto (80%)",
+    // Etapa 10B: apartado sin anticipo → se paga el precio completo.
+    remainingNoDeposit: "Precio del producto",
     shipping: "Envío",
     totalNow: "Total a pagar ahora",
     shippingMethodTitle: "Método de envío",
@@ -95,6 +97,7 @@ const COPY = {
     pickupDescription: "Free · We'll let you know when it's ready",
     shippingDescription: "To Mexico or abroad · shipping is added to the total",
     remaining: "Remaining balance (80%)",
+    remainingNoDeposit: "Product price",
     shipping: "Shipping",
     totalNow: "Total to pay now",
     shippingMethodTitle: "Shipping method",
@@ -329,12 +332,14 @@ export function CompleteReservationModal({
           <div className="space-y-3">
             <h3 className="text-xs uppercase tracking-[0.15em] font-medium">{t("summary.title")}</h3>
             <div className="bg-muted/30 rounded-md p-4 space-y-2 text-sm">
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span>{t("summary.depositPaid")}</span>
-                <span className="tabular-nums">{formatPrice(reservation.depositAmount)}</span>
-              </div>
+              {reservation.depositAmount > 0 && (
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>{t("summary.depositPaid")}</span>
+                  <span className="tabular-nums">{formatPrice(reservation.depositAmount)}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
-                <span>{copy.remaining}</span>
+                <span>{reservation.depositAmount > 0 ? copy.remaining : copy.remainingNoDeposit}</span>
                 <span className="tabular-nums">{formatPrice(reservation.remainingAmount)}</span>
               </div>
               {deliveryMethod === "shipping" && (

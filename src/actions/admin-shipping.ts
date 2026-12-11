@@ -6,7 +6,7 @@
  *  Todo lo que la tienda captura sobre envíos, en dos grupos:
  *
  *  1) CONFIGURACIÓN (/admin/envios/metodos, /zonas, /paqueterias)
- *     Zonas con sus países, métodos con su precio por zona, paqueterías con
+ *     Zonas con sus países (activables, Etapa 10B), métodos con su precio por zona, paqueterías con
  *     su enlace de rastreo y el aviso de impuestos de importación. Es lo que
  *     usan el checkout y el cobro de PayPal (src/lib/shipping-config.ts).
  *
@@ -89,6 +89,8 @@ export interface AdminZone {
   nameEn: string;
   countries: string[];
   isFallback: boolean;
+  /** false = no se envía a estos países (Etapa 10B). */
+  isActive: boolean;
 }
 
 export interface AdminMethod {
@@ -165,6 +167,7 @@ export async function getShippingAdminData(): Promise<ShippingAdminData | null> 
       nameEn: z.nameEn,
       countries: z.countries,
       isFallback: z.isFallback,
+      isActive: z.isActive,
     })),
     methods: methods.map((m) => ({
       id: m.id,
@@ -261,6 +264,8 @@ export async function saveShippingZone(input: {
   nameEn: string;
   countries: string[] | string;
   isFallback: boolean;
+  /** Etapa 10B: false = no se envía a esta zona (el cliente puede apartar). */
+  isActive: boolean;
 }): Promise<Result<{ id: string }>> {
   if (!(await isCurrentUserAdmin())) return { ok: false, error: NOT_ADMIN };
 
@@ -302,7 +307,7 @@ export async function saveShippingZone(input: {
           data: { isFallback: false },
         });
       }
-      const data = { nameEs, nameEn, countries, isFallback };
+      const data = { nameEs, nameEn, countries, isFallback, isActive: input.isActive !== false };
       if (input.id) {
         await tx.shippingZone.update({ where: { id: input.id }, data });
         return input.id;

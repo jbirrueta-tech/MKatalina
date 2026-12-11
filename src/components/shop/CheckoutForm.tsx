@@ -109,6 +109,11 @@ interface CheckoutFormProps {
   onShippingMethodChange: (method: ShippingMethodId) => void;
   /** Aviso de impuestos ya traducido; undefined en envíos nacionales. */
   customsNotice?: string;
+  /**
+   * Etapa 10B: aviso de "no tenemos envío a su país" con el botón para
+   * guardar el pedido en apartados. Si viene, reemplaza al aviso genérico.
+   */
+  blockedNotice?: React.ReactNode;
 }
 
 export function CheckoutForm({
@@ -122,6 +127,7 @@ export function CheckoutForm({
   onBlur,
   onShippingMethodChange,
   customsNotice,
+  blockedNotice,
 }: CheckoutFormProps) {
   const t = useTranslations("checkoutForm");
   const locale = useLocale();
@@ -272,7 +278,8 @@ export function CheckoutForm({
           {t("shippingMethodHeading")}
         </h2>
 
-        {shippingOptions.length === 0 && (
+        {blockedNotice}
+        {!blockedNotice && shippingOptions.length === 0 && (
           <p className="flex items-start gap-2 p-4 border border-dashed border-input rounded-md text-sm text-muted-foreground">
             <Info className="h-4 w-4 flex-shrink-0 text-accent mt-0.5" aria-hidden="true" />
             <span>{copy.noShipping}</span>

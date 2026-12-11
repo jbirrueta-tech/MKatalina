@@ -682,7 +682,10 @@
           "hours": "hours",
           "minute": "minute",
           "minutes": "minutes"
-        }
+        },
+        "noDeposit": "No deposit",
+        "confirmCancelTextNoDeposit": "Cancel this reservation? The piece will be available to other customers again.",
+        "toastCancelledNoDeposit": "The piece is back in the store"
       },
       "completed": {
         "totalPaid": "Total paid",

@@ -20,6 +20,9 @@
  *  REGLAS
  *    1. Zona del país: la zona que lo incluye; si ninguna, la de "resto del
  *       mundo" (isFallback). Si tampoco hay, no hay envío a ese país.
+ *       Si la zona está DESACTIVADA (Etapa 10B), tampoco hay envío: el
+ *       checkout muestra "no tenemos envío a su país" y ofrece guardar el
+ *       pedido como apartados (isShippingBlocked).
  *    2. Un método se ofrece si tiene precio en esa zona y, cuando el método
  *       limita códigos postales (la entrega local), el CP coincide con
  *       alguno de sus prefijos.
@@ -41,6 +44,8 @@ export interface ShippingConfigZone {
   nameEn: string;
   countries: string[];
   isFallback: boolean;
+  /** false = la tienda no envía a estos países por ahora. */
+  isActive: boolean;
 }
 
 /** Un método ACTIVO, con su precio por zona. */
@@ -138,7 +143,7 @@ export function getShippingCost(
   methodSlug: string,
 ): number | null {
   const zone = shippingZone(config, destination.country);
-  if (!zone) return null;
+  if (!zone || !zone.isActive) return null;
   const method = config.methods.find((m) => m.slug === methodSlug);
   if (!method) return null;
   const price = method.rates[zone.id];
@@ -189,7 +194,7 @@ export function getShippingOptions(
 ): ShippingOption[] {
   const en = locale === "en";
   const zone = shippingZone(config, destination.country);
-  if (!zone) return [];
+  if (!zone || !zone.isActive) return [];
 
   const zoneName = isInternational(destination.country)
     ? ` · ${en ? zone.nameEn : zone.nameEs}`
@@ -207,6 +212,19 @@ export function getShippingOptions(
       },
     ];
   });
+}
+
+/**
+ * ¿La tienda NO envía a este país? Pasa cuando su zona está desactivada en
+ * el panel, o cuando ninguna zona lo cubre (y no hay "resto del mundo").
+ * Es distinto de "hay zona activa pero ningún método aplica" (por ejemplo,
+ * un código postal fuera de la entrega local): ese caso tiene su propio
+ * aviso y no ofrece apartar.
+ */
+export function isShippingBlocked(config: ShippingConfig, country: string): boolean {
+  if (!country) return false;
+  const zone = shippingZone(config, country);
+  return !zone || !zone.isActive;
 }
 
 /** Aviso de impuestos en el idioma indicado (solo aplica al extranjero). */

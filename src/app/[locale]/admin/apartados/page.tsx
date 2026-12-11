@@ -92,6 +92,7 @@ const COPY = {
     phone: "Tel.",
     notes: "Notas",
     shipmentPending: "Envío sin registrar",
+    noDeposit: "Sin anticipo",
     manageShipment: "Gestionar envío",
   },
   en: {
@@ -117,6 +118,7 @@ const COPY = {
     phone: "Phone",
     notes: "Notes",
     shipmentPending: "Shipment not recorded",
+    noDeposit: "No deposit",
     manageShipment: "Manage shipment",
   },
 } as const;
@@ -213,7 +215,8 @@ export default function AdminReservationsPage() {
                   </td>
                   <td className="py-3 pr-4">{r.productName}</td>
                   <td className="py-3 pr-4 text-right tabular-nums whitespace-nowrap">
-                    {formatPrice(r.depositAmount)}
+                    {/* Etapa 10B: apartado sin anticipo (no había envío al país) */}
+                    {r.depositAmount > 0 ? formatPrice(r.depositAmount) : t.noDeposit}
                   </td>
                   <td className="py-3 pr-4 text-right tabular-nums whitespace-nowrap">
                     {formatPrice(r.remainingAmount)}

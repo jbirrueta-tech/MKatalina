@@ -33,6 +33,14 @@
  *   - Si ningún método aplica a la dirección, no se muestra el botón de
  *     pago: el formulario explica por qué.
  *
+ * ETAPA 10B — PAÍS SIN ENVÍO:
+ *   Si la zona del país está desactivada en /admin/envios/zonas (o ninguna
+ *   zona lo cubre), en lugar de los métodos aparece el aviso de la tienda
+ *   (ShippingBlockedNotice) con el botón "Guardar mi pedido en apartados".
+ *   Al pulsarlo se crean apartados sin anticipo, se vacía el carrito y la
+ *   página muestra el mensaje final (HeldOrderPanel) en lugar de mandar al
+ *   carrito vacío.
+ *
  * La confirmación sigue leyendo el snapshot de sessionStorage.
  * ============================================================================
  */
@@ -60,7 +68,15 @@ import {
   customsNoticeText,
   getShippingOptions,
   isInternational,
+  isShippingBlocked,
 } from "@/lib/shipping-rates";
+import { useAuth } from "@/hooks/use-auth";
+import { useReservationStore } from "@/stores/reservation-store";
+import { RESERVATION_DURATION_DAYS } from "@/types/reservation";
+import {
+  HeldOrderPanel,
+  ShippingBlockedNotice,
+} from "@/components/shop/ShippingBlockedNotice";
 import { useShippingConfig } from "@/hooks/use-shipping-config";
 import { toast } from "sonner";
 import { getLocalized } from "@/lib/i18n-helpers";
@@ -87,16 +103,21 @@ export default function CheckoutPage() {
   // (al vaciar el carrito tras un pago exitoso).
   const [isCompleting, setIsCompleting] = useState(false);
 
+  // Etapa 10B: apartados creados porque no hay envío al país (null = aún no).
+  const [heldIds, setHeldIds] = useState<string[] | null>(null);
+  const { isAuthenticated } = useAuth();
+  const resetReservations = useReservationStore((s) => s.reset);
+
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (mounted && isEmpty && !isCompleting) {
+    if (mounted && isEmpty && !isCompleting && !heldIds) {
       router.push("/carrito");
     }
-  }, [mounted, isEmpty, isCompleting, router]);
+  }, [mounted, isEmpty, isCompleting, heldIds, router]);
 
   // Tarifas de la base (null mientras cargan).
   const shippingConfig = useShippingConfig();
@@ -121,8 +142,12 @@ export default function CheckoutPage() {
     price: 0,
   };
   const total = subtotal + shippingMethod.price;
+  // Etapa 10B: la tienda no envía a este país (zona desactivada).
+  const shippingBlocked = shippingConfig
+    ? isShippingBlocked(shippingConfig, formData.country)
+    : false;
   const customsNotice =
-    shippingConfig && isInternational(formData.country)
+    shippingConfig && !shippingBlocked && isInternational(formData.country)
       ? customsNoticeText(shippingConfig, locale)
       : undefined;
 
@@ -245,6 +270,17 @@ export default function CheckoutPage() {
     router.push(`/checkout/confirmacion?orden=${orderId}`);
   };
 
+  // Etapa 10B: el pedido ya quedó en apartados → mensaje final.
+  if (heldIds) {
+    return (
+      <Container>
+        <div className="py-16">
+          <HeldOrderPanel lang={locale === "en" ? "en" : "es"} reservationIds={heldIds} />
+        </div>
+      </Container>
+    );
+  }
+
   if (!mounted || !shippingConfig || (isEmpty && !isCompleting)) {
     return (
       <Container>
@@ -283,6 +319,25 @@ export default function CheckoutPage() {
                 onBlur={handleFieldBlur}
                 onShippingMethodChange={setShippingMethodId}
                 customsNotice={customsNotice}
+                blockedNotice={
+                  shippingBlocked ? (
+                    <ShippingBlockedNotice
+                      lang={locale === "en" ? "en" : "es"}
+                      isAuthenticated={isAuthenticated}
+                      items={items}
+                      country={formData.country}
+                      days={RESERVATION_DURATION_DAYS}
+                      onHeld={(ids) => {
+                        // Orden importa: primero marcar, luego vaciar (así el
+                        // guard de carrito vacío no manda al carrito).
+                        setHeldIds(ids);
+                        clear();
+                        resetReservations(); // "Mis apartados" vuelve a leer la base
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                    />
+                  ) : undefined
+                }
               />
             </div>
 
